@@ -379,6 +379,7 @@ mod plugin_events;
 mod plugin_images;
 pub mod plugin_install;
 pub(crate) mod plugin_menu;
+mod plugin_motion;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod plugin_panels;
 pub(crate) mod plugin_run_failures;
@@ -1460,6 +1461,7 @@ pub struct SolveApp {
     /// Plugin state kept between frames. New plugin state goes in [`app_plugins::State`].
     pub(crate) plugins: app_plugins::State,
     plugin_slots: plugin_slots::State,
+    pub(crate) plugin_motion: plugin_motion::State,
     pub(crate) plugin_workspaces: plugin_workspaces::State,
     /// The agent cursor acting out control requests.
     pub agent: agent_cursor::AgentCursor,
@@ -1844,6 +1846,7 @@ impl SolveApp {
             control_form_validation: Default::default(),
             plugins: Default::default(),
             plugin_slots: Default::default(),
+            plugin_motion: Default::default(),
             plugin_workspaces: Default::default(),
             agent: Default::default(),
             shots: solidcraft_control_egui::screenshot::Shots::new("no frame was presented (window hidden?); use ui.render"),
@@ -5856,6 +5859,9 @@ impl SolveApp {
     /// can't frame it: the viewport has not been drawn since the fit was asked for, so the
     /// rectangle to frame into is the one from before the Home screen or a dialog covered it.
     fn try_fitted_bounds(&self, cam: Camera, bounds: &solidcraft_engine::geom::Aabb3) -> Option<Camera> {
+        if let Some(framed) = plugin_motion::fitted(self, cam) {
+            return Some(framed);
+        }
         let layout = self.viewport.layout.as_ref()?;
         if self.universal_panel_frame().is_some() {
             let usable = shell::host_usable(self).ok()?;

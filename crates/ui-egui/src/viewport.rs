@@ -986,6 +986,9 @@ pub(crate) fn scene_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
     // The routes the frame draws share the scene's depth range, so the projection's clip
     // planes do not cut a route that reaches past the bodies. Product views draw none.
     b = b.union(&route_bounds(app));
+    if let Some(stock) = crate::plugin_motion::bounds(app) {
+        b = b.union(&stock);
+    }
     b
 }
 
@@ -1334,6 +1337,9 @@ pub(crate) const LOST_SOURCE_RING: f32 = 7.0;
 /// What Home, Fit and the orbit pivot frame: the bodies and sketches shown now, where they are
 /// now (see [`solidcraft_engine::view::bounds`]).
 pub fn view_bounds(app: &SolveApp) -> solidcraft_engine::geom::Aabb3 {
+    if let Some(stock) = crate::plugin_motion::bounds(app) {
+        return stock;
+    }
     // Bodies still being meshed after an open frame the view by their outlines.
     // A model that cannot be placed shows no placed bodies (see `open_meshing::session_world`).
     if crate::open_meshing::framing(app) {
@@ -12505,6 +12511,7 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
         app.viewport.invalidate_view_uploads();
         app.viewport.scene_target = scene_slot;
     }
+    crate::plugin_motion::prepare(app, ui.ctx());
     crate::joint_handles::sync(app);
     crate::selection_mode::prepare(app);
     // A weld stays selected only while nothing else is, however that came to be selected.
@@ -12952,6 +12959,8 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
             motions: joint_motions::motions(app),
             ground: joint_motions::ground(app),
         };
+        let mut frame = frame;
+        crate::plugin_motion::present(app, &mut frame);
         match app.viewport.scene_slot() {
             // A tile is its own paint callback: it does not go through the blur's source.
             Some(slot) => {
@@ -14379,6 +14388,10 @@ fn show_view(app: &mut SolveApp, ui: &mut egui::Ui) {
     crate::drag_snap::show(app, &painter, &proj);
     crate::sketch_line_arc::paint_mode(app, ui, &painter, &proj);
     crate::design_properties::overlay(app, &painter, &proj);
+    if !card {
+        crate::plugin_menu::envelope::draw(app, &painter, &proj);
+        crate::plugin_motion::controls(app, ui.ctx(), overlay_rect);
+    }
     crate::sketch_dims::show(app, ui, &proj);
     // After the constraint glyphs (`sketch_tools::show`), which would cover a pick's number, and
     // after `sketch_dims::show` has dropped the picks whose curve is gone (#28169).

@@ -23,6 +23,7 @@ mod occurrence_gizmo_tests;
 mod model;
 
 mod features;
+pub(crate) mod plugin_rows;
 mod point_clouds;
 pub use point_clouds::CloudPanel;
 pub(crate) use point_clouds::point_cloud_tracks;
@@ -411,6 +412,7 @@ pub fn drawn_occurrences() -> Vec<crate::semantic_content::DrawnOccurrence> {
 /// Browser state kept between frames.
 #[derive(Default)]
 pub struct TreeState {
+    plugin_rows: plugin_rows::Cache,
     /// Geometry and assembly queries, independent of the camera, selection and row visibility.
     model: Option<model::Model>,
     /// Rows closed by the user (keys like `c0/bodies`): read for rows that start open.
@@ -618,6 +620,7 @@ impl TreeState {
     pub(crate) fn clear_folder_pick(&mut self) {
         self.picked_folder = None;
         self.picked_view = None;
+        self.plugin_rows.selected = None;
     }
 
     /// Open a row. A placement's row is noted open in `expanded` as well, because it starts
@@ -1351,6 +1354,7 @@ pub(crate) mod class {
     pub(crate) const SKETCH_GROUP: u32 = 7;
     pub(crate) const SKETCH_LINK: u32 = 8;
     pub(crate) const SKETCH_PATTERN: u32 = 9;
+    pub(crate) const WORKSPACE: u32 = 13; // 12 belongs to welds in newer hosts.
     pub(crate) const VIEW: u32 = 10;
     pub(crate) const RENDER: u32 = 11;
     pub(crate) const WELD: u32 = 12;
@@ -2693,6 +2697,9 @@ fn component_rows_inner(
     let d = depth + 1;
     let render = crate::render_workspace::active(app);
     if id == 0 && !render {
+        if !searching {
+            plugin_rows::show(app, rows, d, acts);
+        }
         // The design's joints head the tree: in a hybrid design part and assembly features share
         // one history, so the folder can't sit between them.
         acts.hover_joint = crate::dialogs_assembly::browser_joints(app, rows, d);

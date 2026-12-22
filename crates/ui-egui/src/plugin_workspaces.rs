@@ -69,6 +69,10 @@ impl State {
     }
 }
 
+pub(crate) fn active_workspace(state: &State) -> Option<&Workspace> {
+    state.active.as_ref()
+}
+
 pub(crate) fn active_plugin(app: &SolveApp) -> Option<&str> {
     app.plugin_workspaces.active.as_ref().map(|workspace| workspace.plugin.id.as_str())
 }

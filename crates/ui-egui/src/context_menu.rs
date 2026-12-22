@@ -72,6 +72,10 @@ pub enum Target {
         id: solidcraft_engine::doc::ids::ObjectId,
         scope: String,
     },
+    /// A row contributed to the Browser by the current plugin workspace.
+    WorkspaceRow {
+        key: String,
+    },
     /// The Origin folder.
     Origin,
     /// Document Settings › Units.
@@ -915,6 +919,7 @@ pub fn items(app: &SolveApp, target: &Target) -> Vec<Item> {
         Target::Timeline2dOptions => crate::timeline_2d::option_items(app),
         Target::PartsLibrarySort => crate::parts_library::sort_items(app),
         Target::HistoryFolder => crate::timeline::history_folder_items(app),
+        Target::WorkspaceRow { key } => return crate::browser::plugin_rows::items(app, key),
         Target::Timeline { feature } => crate::timeline::feature_items(app, *feature),
         Target::Workspace => {
             let rendering = crate::render_workspace::active(app);
@@ -4066,6 +4071,7 @@ pub fn check_target(app: &SolveApp, target: &Target) -> Result<(), String> {
         Target::Feature { id } => feature(*id),
         // The browser lists History while it is docked there and the design has features.
         Target::HistoryFolder => app.preferences.history_in_browser && !doc.features.is_empty(),
+        Target::WorkspaceRow { key } => !crate::browser::plugin_rows::items(app, key).is_empty(),
         Target::Timeline { feature: id } => feature(*id),
         Target::OriginPlane { name } => crate::prefs::OriginPlaneNames::PLANES.contains(&name.as_str()),
         Target::OriginAxis { name } => ["X", "Y", "Z"].contains(&name.as_str()),

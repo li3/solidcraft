@@ -35,7 +35,10 @@ use crate::tool_form::host::{SecondaryAction, ToolActions, ToolHeader, ToolHost}
 use crate::tool_form::{Content, Field as ToolField, render};
 use crate::ui_kit;
 
+pub(crate) mod envelope;
 mod form_fields;
+mod nc;
+mod sheet;
 
 /// The menu row that installs a plugin.
 const INSTALL: &str = "install";
@@ -51,6 +54,8 @@ const PREVIEW_WORKING_MS: f64 = 500.0;
 /// The menu's state, and the open entry dialog.
 #[derive(Default)]
 pub(crate) struct State {
+    nc: Option<nc::Program>,
+    pub(crate) inline: Option<u64>,
     pub(crate) open: bool,
     /// The pass the menu opened on: that click is not a click elsewhere.
     opened_pass: u64,
@@ -94,7 +99,6 @@ struct PanelRun {
     received: Option<Value>,
 }
 
-#[cfg(test)]
 impl State {
     /// The most recently opened entry dialog.
     pub(crate) fn dialog(&self) -> Option<&EntryDialog> {
@@ -1783,7 +1787,16 @@ fn poll_hooks(app: &mut SolveApp, ctx: &egui::Context) {
         }
         let Some(fields) = &dialog.fields else { continue };
         let protected = fields.iter().filter(|(f, _)| f.edited).map(|(f, _)| f.key.clone()).collect();
-        let values = hook_values(fields);
+        let mut values = hook_values(fields);
+        // A record-bound form resolves unedited values against the selected
+        // document record. Schema defaults must not shadow its saved fields.
+        if hook.schema.get("x-solidcraft-form").is_some()
+            && let Some(map) = values.as_object_mut()
+        {
+            map.retain(|k, _| {
+                fields.iter().any(|(f, i)| f.key == *k && (f.edited || f.prefilled || matches!(i,Input::Selection(v) if !v.is_empty())))
+            });
+        }
         let session = app.session.scratch();
         let plugin = dialog.plugin.clone();
         let entry = dialog.entry.clone();
@@ -1840,6 +1853,13 @@ fn open_entry_as(app: &mut SolveApp, p: usize, e: usize, pressed: bool) {
     }
     if entry.kind == solidcraft_engine::plugin::EntryKind::Importer && entry.file_first {
         pick_entry_file(app, &plugin, &entry.name, None);
+        return;
+    }
+    if pressed
+        && entry.effect == solidcraft_engine::plugin::Effect::Read
+        && let Some(mode) = entry.input_schema.get("x-solidcraft-motion").and_then(Value::as_str)
+        && crate::plugin_motion::reuse(app, &plugin.id, &plugin.approval, &entry.name, mode)
+    {
         return;
     }
     open_entry_at(app, p, e, None, pressed);
@@ -2034,6 +2054,31 @@ fn open_entry_at(app: &mut SolveApp, p: usize, e: usize, source: Option<String>,
         && app.dialog.as_ref().is_none_or(|d| matches!(d.kind, crate::dialogs::Kind::PluginPick { .. }))
     {
         start_picking(app, id, field);
+    }
+}
+
+/// Repeat the ribbon's one-click path for a workspace read action. Edits
+/// always go through open_form with an explicit submission.
+pub(crate) fn workspace_button(app: &mut SolveApp, plugin_id: &str, name: &str) {
+    ensure_listed(app);
+    let action = app.plugin_menu.listed.iter().enumerate().find_map(|(p, plugin)| {
+        if plugin.id != plugin_id || !shown(app, plugin) {
+            return None;
+        }
+        plugin
+            .entries
+            .iter()
+            .position(|entry| {
+                entry.name == name
+                    && entry.kind == solidcraft_engine::plugin::EntryKind::Command
+                    && entry.effect == solidcraft_engine::plugin::Effect::Read
+                    && entry.input_schema.get("x-solidcraft-dialog") == Some(&Value::Bool(false))
+                    && entry.input_schema.get("properties").and_then(Value::as_object).is_some_and(|m| m.is_empty())
+            })
+            .map(|e| (p, e))
+    });
+    if let Some((p, e)) = action {
+        open_entry(app, p, e);
     }
 }
 
@@ -3340,6 +3385,32 @@ fn poll_dialog(app: &mut SolveApp, id: u64) {
         app.set_localized_status(done, false);
         return;
     }
+    if nc::enabled(dialog) {
+        let same = source_guard.as_ref().is_some_and(|g| g.document_id == app.session.document_id && g.revision == app.session.design_revision());
+        if !same || app.plugin_menu.nc.is_some() {
+            dialog.error = Some(tr!("cam.output_changed").to_owned());
+        } else if let Some(program) = reply.pointer("/result/result/nc").and_then(|v| nc::Program::new(session, id, &app.session.doc, v)) {
+            app.plugin_menu.nc = Some(program);
+        } else {
+            dialog.error = Some(tr!("ui.plugin_no_result").to_owned());
+        }
+        return;
+    }
+    if dialog.read
+        && dialog.quiet
+        && let Some(payload) = reply.pointer("/result/result/workspace_view")
+    {
+        let plugin = dialog.plugin.id.clone();
+        let entry = dialog.entry.clone();
+        app.plugin_menu.dialogs.remove(at);
+        if source_guard.as_ref().is_none_or(|g| g.document_id != app.session.document_id || g.revision != app.session.design_revision()) {
+            return;
+        }
+        if let Err(msg) = crate::plugin_motion::receive(app, &plugin, &entry, payload) {
+            app.set_status(msg, true);
+        }
+        return;
+    }
     if dialog.read && dialog.quiet {
         // A read with no dialog shows its result where the plugin puts it, such as its panel.
         app.plugin_menu.dialogs.remove(at);
@@ -3372,7 +3443,32 @@ fn poll_dialog(app: &mut SolveApp, id: u64) {
     {
         done = format!("{done} · {last_warn}");
     }
+    let catalog = (app.plugin_menu.inline == Some(id)).then(|| dialog.plugin.id.clone());
+    let warm = dialog
+        .plugin
+        .entries
+        .iter()
+        .find(|e| e.name == dialog.entry)
+        .and_then(|e| e.input_schema.get("x-solidcraft-warmup"))
+        .and_then(Value::as_str)
+        .filter(|name| {
+            dialog
+                .plugin
+                .entries
+                .iter()
+                .any(|e| e.name == *name && e.input_schema.get("x-solidcraft-motion").and_then(Value::as_str) == Some("prime"))
+        })
+        .map(|name| (dialog.plugin.id.clone(), name.to_owned()));
     app.plugin_menu.dialogs.remove(at);
+    if let Some((plugin, entry)) = warm
+        && crate::plugin_workspaces::active_plugin(app) == Some(plugin.as_str())
+    {
+        workspace_button(app, &plugin, &entry);
+    }
+    if let Some(provider) = catalog {
+        app.plugin_menu.inline = None;
+        workspace_button(app, &provider, "library");
+    }
     app.set_status(done, false);
     open_requested_forms(app, &reply, source_guard);
 }
@@ -3396,9 +3492,75 @@ fn open_requested_forms(app: &mut SolveApp, reply: &Value, source_guard: Option<
     }
 }
 
+/// Render the same command form inside a catalog. Its hook, values, guard,
+/// validation and undo path stay identical to the stand-alone editor.
+pub(crate) fn inline_open(app: &mut SolveApp, plugin: &str, entry: &str, fields: &Value) -> Result<(), String> {
+    open_form(app, plugin, entry, fields)?;
+    if let Some(dialog) = app.plugin_menu.dialogs.last()
+        && sheet::spec(dialog).is_some_and(|config| config["inline"] == true)
+        && dialog.fields.iter().flatten().all(|(_, input)| !matches!(input, Input::Selection(_)))
+    {
+        app.plugin_menu.inline = Some(dialog.id);
+    }
+    Ok(())
+}
+pub(crate) fn inline_active(app: &SolveApp) -> bool {
+    app.plugin_menu.dialogs.iter().any(|d| Some(d.id) == app.plugin_menu.inline && d.session == app.session.uid)
+}
+/// A successful inline edit replaces the design before its completion reaches
+/// the window. Keep its identity until the response refreshes the library.
+pub(crate) fn inline_pending(app: &SolveApp) -> bool {
+    app.plugin_menu.dialogs.iter().any(|d| Some(d.id) == app.plugin_menu.inline && d.running.is_some())
+}
+pub(crate) fn inline_cancel(app: &mut SolveApp) {
+    let Some(id) = app.plugin_menu.inline.take() else { return };
+    if let Some(at) = app.plugin_menu.dialogs.iter().position(|x| x.id == id) {
+        let d = app.plugin_menu.dialogs.remove(at);
+        if let Some(run) = d.running {
+            run.ticket.stop();
+            app.plugin_menu.folder_consents.remove(&run.serial);
+        }
+    }
+}
+pub(crate) fn inline_editor(app: &mut SolveApp, ui: &mut egui::Ui) {
+    let Some(at) = app.plugin_menu.dialogs.iter().position(|d| Some(d.id) == app.plugin_menu.inline) else { return };
+    let mut d = app.plugin_menu.dialogs.remove(at);
+    let id = d.id;
+    if let Some(fields) = &mut d.fields {
+        refresh_conditions(fields);
+    }
+    let running = d.running.is_some();
+    let ready = d.ready(app);
+    let mut apply = false;
+    let mut cancel = false;
+    let t = solidcraft_theme::Tokens::get();
+    egui::ScrollArea::vertical().id_salt(("tool_library_editor", id)).max_height(t.control_height * 13.).show(ui, |ui| {
+        body(app, ui, &mut d, ready.as_ref().err(), &mut None, &mut None);
+    });
+    ui.separator();
+    ui.horizontal_wrapped(|ui| {
+        let submit = d.submit_label.as_deref().unwrap_or_else(|| tr!("ui.plugin_edit_apply"));
+        apply = ui.add_enabled_ui(!running && ready.is_ok(), |ui| ui_kit::button(ui, submit, ui_kit::Button::Primary).clicked()).inner;
+        cancel = ui_kit::button(ui, tr!("ui.cancel"), ui_kit::Button::Normal).clicked();
+    });
+    if running || d.validation.lock().ok().is_some_and(|v| v.running.is_some()) {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(25));
+    }
+    app.plugin_menu.dialogs.insert(at, d);
+    if cancel {
+        inline_cancel(app);
+    } else if apply
+        && let Err(msg) = run_dialog(app, id)
+        && let Some(d) = app.plugin_menu.dialogs.iter_mut().find(|d| d.id == id)
+    {
+        d.error = Some(msg);
+    }
+}
+
 /// Draw every open entry dialog, each in its own window.
 pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context) {
     poll(app);
+    nc::offer(app, ctx);
     sync_picks(app);
     poll_hooks(app, ctx);
     app.plugin_menu.previewed = preview_commands(app).map(|(id, _, _)| id);
@@ -3408,7 +3570,7 @@ pub(crate) fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let mut dock_free = (app.dialog.is_none() || picking(app).is_some()) && app.tree.redefine.is_none();
     for mut dialog in std::mem::take(&mut app.plugin_menu.dialogs) {
         // An entry that left its dialog out runs unseen and takes no room.
-        if dialog.quiet || dialog.sketch_faces.is_some() {
+        if dialog.quiet || dialog.sketch_faces.is_some() || app.plugin_menu.inline == Some(dialog.id) {
             app.plugin_menu.dialogs.push(dialog);
             continue;
         }
@@ -3456,6 +3618,7 @@ fn docked_card<'a>(
     ctx: &egui::Context,
     window_id: egui::Id,
     title: &'a str,
+    paged: bool,
 ) -> Option<(ui_kit::Panel<'a>, String, egui::Vec2, egui::Pos2)> {
     let vp = crate::agent_chat::tool_space(app, crate::shell::content_rect(app, app.viewport.rect.unwrap_or_else(|| ctx.content_rect())));
     if !vp.is_finite() || !vp.is_positive() {
@@ -3483,12 +3646,29 @@ fn docked_card<'a>(
     let room = (vp.width() - t.space_24 - t.form_card_width - label_grow).max(0.0);
     let choice_grow = shortfall.map_or(0.0, |lacking| (grown + lacking - label_grow).clamp(0.0, t.form_card_width.min(room)));
     let max_width = (docked.x - drag_bounds.left()).max(crate::frame::DIALOG_MIN_W);
-    let width = (t.form_card_width + label_grow + choice_grow).min(max_width);
+    let wanted = t.form_card_width + label_grow + choice_grow;
+    let width = if paged {
+        (t.form_card_width * 1.48).min(max_width)
+    } else {
+        stable_card_width(wanted, t.form_card_width + grown, max_width, ctx.pixels_per_point())
+    };
     ctx.data_mut(|d| d.insert_temp(grown_key, width - t.form_card_width));
     let panel = ui_kit::Panel::new(title, window_id, anchor, drag_bounds, side, ui_kit::Panel::feature_frame(ctx, app.ui.layout, side))
         .width(width)
         .grow_label(grow_key);
     Some((panel, drag_key, moved, docked))
+}
+
+/// Text is measured in logical points, but the dropdown reports its pixel-aligned
+/// rectangle. Feeding the fractional remainder back into an anchored window on
+/// every pointer move makes both columns oscillate at fractional display scales.
+/// Round outward once and keep up to two spare physical pixels on shrink. Large
+/// changes (a new set of choices, a resize) still fit the available room.
+fn stable_card_width(wanted: f32, previous: f32, limit: f32, pixels_per_point: f32) -> f32 {
+    let ppp = pixels_per_point.max(0.01);
+    let spare = (previous - wanted) * ppp;
+    let next = if (-0.001..=2.0).contains(&spare) { previous } else { (wanted * ppp).ceil() / ppp };
+    next.min(limit)
 }
 
 /// Where a docked card keeps how much wider than a plain card it was last drawn.
@@ -3556,8 +3736,13 @@ fn show_dialog(app: &mut SolveApp, ctx: &egui::Context, dialog: &mut EntryDialog
     } else {
         "ui.plugin_dialog_run"
     };
-    let run_label =
-        dialog.submit_label.as_deref().filter(|_| run_key == "ui.plugin_dialog_run").map_or_else(|| app.tr_by_id(run_key).to_owned(), str::to_owned);
+    let run_label = dialog
+        .submit_label
+        .as_deref()
+        .filter(|_| {
+            run_key == "ui.plugin_dialog_run" || sheet::spec(dialog).is_some() && dialog_values(dialog)["action"].as_str().is_none_or(|a| a == "save")
+        })
+        .map_or_else(|| app.tr_by_id(run_key).to_owned(), str::to_owned);
     let close_label = (if dialog.read { tr!(app, "ui.close") } else { tr!(app, "ui.cancel") }).to_owned();
     let mut browse = None;
     let mut choose_file = false;
@@ -3575,7 +3760,8 @@ fn show_dialog(app: &mut SolveApp, ctx: &egui::Context, dialog: &mut EntryDialog
         applying: running,
     };
     let window_id = dialog_window_id(dialog, app.preferences.plugin_remember_dialog_position);
-    let docked_card = docked.then(|| docked_card(app, ctx, window_id, &title)).flatten();
+    let managed = sheet::spec(dialog).is_some();
+    let docked_card = docked.then(|| docked_card(app, ctx, window_id, &title, managed)).flatten();
     let mut draw = |ui: &mut egui::Ui| {
         if let Some(source) = &dialog.source {
             let name = dialog
@@ -3604,7 +3790,7 @@ fn show_dialog(app: &mut SolveApp, ctx: &egui::Context, dialog: &mut EntryDialog
                     .target("plugin_dialog:replace")],
             );
         }
-        if dialog.fields.is_some() {
+        if !managed && dialog.fields.is_some() {
             let mut reset = false;
             render(
                 ui,
@@ -3820,6 +4006,7 @@ fn body(
     }
     let mut browse = None;
     dialog.font_preview = None;
+    let page = sheet::Sheet::show(ui, dialog);
     match dialog.fields.as_mut() {
         None => {
             render(ui, [ToolField::warning("unsupported", tr!(app, "ui.plugin_dialog_unsupported"))]);
@@ -3836,6 +4023,12 @@ fn body(
                 let mut folded = false;
                 for (field, input) in fields.iter_mut() {
                     let pick_index = picks;
+                    if page.as_ref().is_some_and(|p| !p.accepts(&field.key)) {
+                        if matches!(input, Input::Selection(_)) {
+                            picks += 1;
+                        }
+                        continue;
+                    }
                     // A heading ends the previous section even while a condition hides it.
                     if let Some(title) = field.layout.section.as_deref() {
                         folded = false;
@@ -3879,6 +4072,8 @@ fn body(
                             let mut idle = None;
                             let (index, target) = if let Some(index) = slot { (index, &mut *picker) } else { (pick_index, &mut idle) };
                             selection_row(app, ui, id, index, field, items, target, claim);
+                        } else if let Some(changed) = page.as_ref().and_then(|sheet| sheet.value(app, ui, field, input)) {
+                            row_edited |= changed;
                         } else {
                             let (browsed, edited, highlighted) = form_fields::field_row(app, ui, plugin, field, input);
                             if let Some(font) = highlighted {

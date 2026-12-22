@@ -1,0 +1,7 @@
+{
+  "en": {
+    "cam.output_changed": "The design changed. Check the operation and post again.",
+    "cam.output_extension": "Choose a file with the .nc extension.",
+    "cam.output_failed": "Could not save the NC file. {error}"
+  }
+}
