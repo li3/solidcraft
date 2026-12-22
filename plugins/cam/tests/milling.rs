@@ -169,6 +169,43 @@ fn outside_clearing_respects_an_offset_boss() {
     }
 }
 #[test]
+fn raster_helix_fits_rounded_walls_and_an_exact_width() {
+    // A 6.35 tool + 3.2 helix has exactly one possible Y centre at
+    // 9.55 mm. Computing the two endpoints separately can invert them.
+    for (height, radius) in [(9.55, 0.), (9.55, 4.), (28., 10.)] {
+        for dir in ["climb", "conventional", "both"] {
+            let mut j = op(&tray(), 2, json!({"pattern":"raster","entry_type":"helix","pitch":0.5,"helix_diameter":3.2,"direction":dir}));
+            let o = &mut j.setups[0].operations[1];
+            o.height = height;
+            o.floor =
+                Some(machining::floor::Floor { body: "Tray".into(), face: "floor".into(), z: 7.4, x: o.px, y: o.py, width: o.width, height, radius });
+            let r = review::generate(&j, 2).unwrap().report;
+            near(r.min[2], -4.6);
+            assert!(r.moves.windows(2).any(|w| w[1].z < w[0].z && (w[1].y - w[0].y).abs() > 0.001));
+        }
+    }
+}
+
+#[test]
+fn reject_impossible_floor_geometry_before_generating_laps() {
+    for radius in [-1., 20., 1e18] {
+        let mut j = op(&tray(), 2, json!({"pattern":"adaptive"}));
+        let o = &mut j.setups[0].operations[1];
+        o.floor = Some(machining::floor::Floor {
+            body: "Tray".into(),
+            face: "floor".into(),
+            z: 7.4,
+            x: o.px,
+            y: o.py,
+            width: o.width,
+            height: o.height,
+            radius,
+        });
+        assert!(j.check().is_err());
+    }
+}
+
+#[test]
 fn invalid_entries_depths_and_load_are_blocked() {
     for mut p in [
         json!({"start_offset":-1.}),

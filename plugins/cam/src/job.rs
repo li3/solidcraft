@@ -437,6 +437,8 @@ impl Job {
                 if let Some(f) = &o.floor {
                     ensure(
                         o.kind == Kind::Pocket
+                            && f.radius >= 0.
+                            && 2. * f.radius < f.width.min(f.height)
                             && [f.x - o.px, f.y - o.py, f.width - o.width, f.height - o.height].into_iter().all(|d| d.abs() < 0.00001),
                         "Reselect the pocket floor to refresh its boundary",
                     )?;

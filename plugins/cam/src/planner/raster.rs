@@ -1,5 +1,11 @@
 //! Facing and pocket rows. Only Both permits alternate-direction cutting.
 use super::{Builder, Direction, Entry, Res, ensure};
+/// Width lost to one rounded corner at a given Y, relative to the
+/// rectangle's unfilleted side. The stock and helix use nested outlines.
+fn inset(y: f64, lo: f64, hi: f64, radius: f64) -> f64 {
+    let delta = (radius - (y - lo).min(hi - y)).max(0.);
+    radius - (radius * radius - delta * delta).max(0.).sqrt()
+}
 impl Builder<'_> {
     pub(super) fn face(&mut self, previous: f64, z: f64) -> Res<()> {
         let over = self.t.diameter / 2. + 2.;
@@ -39,14 +45,9 @@ impl Builder<'_> {
         let mut prev = None;
         for k in 0..=n {
             let y = y0 + (y1 - y0) * k as f64 / n as f64;
-            let inset = if corner > 0. {
-                let d = (corner - (y - y0).min(y1 - y)).max(0.);
-                corner - (corner * corner - d * d).max(0.).sqrt()
-            } else {
-                0.
-            };
-            let xl = x0 + inset;
-            let xr = x1 - inset;
+            let loss = inset(y, y0, y1, corner);
+            let xl = x0 + loss;
+            let xr = x1 - loss;
             let forward = match self.cut.direction {
                 Direction::Both => k % 2 == 0,
                 Direction::Climb => false,
@@ -57,9 +58,17 @@ impl Builder<'_> {
                 match self.cut.entry_type {
                     Entry::Helix => {
                         let d = self.cut.helix_diameter / 2.;
-                        ensure(2. * d <= xr - xl + 1e-6, "Reduce the helix diameter or use adaptive pocketing")?;
-                        let cy = y.clamp(y0 + d, y1 - d);
-                        self.enter(start, cy, previous, z, sign)?;
+                        // Fit the entire circular entry, not just its first
+                        // point. The centre follows the cutter-centre outline
+                        // inset once more by the helix radius. At exact fit
+                        // take the midpoint even if bounds cross by an ulp.
+                        let (lo, hi) = (y0 + d, y1 - d);
+                        ensure(lo <= hi + 1e-8 && 2. * d <= x1 - x0 + 1e-8, "Reduce the helix diameter")?;
+                        let cy = if lo < hi { y.clamp(lo, hi) } else { (y0 + y1) * 0.5 };
+                        let pad = inset(cy, lo, hi, (corner - d).max(0.));
+                        let entry = if forward { x0 + pad } else { x1 - pad };
+                        self.enter(entry, cy, previous, z, sign)?;
+                        self.point(start, y, z, o.entry);
                     }
                     Entry::Ramp => {
                         ensure(o.ramp <= xr - xl + 1e-6, "The ramp reaches a rounded pocket corner")?;
