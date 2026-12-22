@@ -11,6 +11,7 @@ pub(super) struct Program {
     document: Weak<solidcraft_engine::doc::Document>,
     form: u64,
     name: String,
+    #[cfg(not(target_arch = "wasm32"))]
     bytes: Vec<u8>,
 }
 fn valid(stem: &str, text: &str) -> bool {
@@ -37,7 +38,14 @@ impl Program {
     pub(super) fn new(session: u64, form: u64, doc: &Arc<solidcraft_engine::doc::Document>, data: &Value) -> Option<Self> {
         let stem = data["name"].as_str()?;
         let text = data["text"].as_str()?;
-        valid(stem, text).then(|| Self { session, form, document: Arc::downgrade(doc), name: format!("{stem}.nc"), bytes: text.as_bytes().to_vec() })
+        valid(stem, text).then(|| Self {
+            session,
+            form,
+            document: Arc::downgrade(doc),
+            name: format!("{stem}.nc"),
+            #[cfg(not(target_arch = "wasm32"))]
+            bytes: text.as_bytes().to_vec(),
+        })
     }
     fn current(&self, app: &SolveApp) -> bool {
         app.session.uid == self.session
@@ -95,7 +103,7 @@ fn write(app: &mut SolveApp, wake: egui::Context, path: String, program: Program
 }
 #[cfg(target_arch = "wasm32")]
 fn write(app: &mut SolveApp, _wake: egui::Context, _path: String, _program: Program) {
-    app.set_status(tr!("ui.plugin_no_result"), true);
+    app.set_status(tr!("ui.plugins_desktop"), true);
 }
 #[cfg(test)]
 mod tests {
