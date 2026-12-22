@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "board": {
+    "x": 360,
+    "y": 240,
+    "z": 24,
+    "corner": 10,
+    "edge": 6,
+    "lift": 0.2,
+    "inset": 16,
+    "turn": 20,
+    "ball": 8,
+    "depth": 3
+  },
+  "machine": {
+    "clearance": 15,
+    "dwell_s": 3,
+    "controlled": true,
+    "accessory": false,
+    "hooks": []
+  },
+  "tools": [
+    {
+      "id": 1,
+      "name": "Test flat mill 6",
+      "shape": "flat",
+      "diameter": 6,
+      "shank": 6,
+      "flutes": 2,
+      "cut_length": 30,
+      "stickout": 36,
+      "max_rpm": 20000,
+      "radius": 0,
+      "tip_drop": 0,
+      "pilot_diameter": 0,
+      "verified": true,
+      "rpm": 16000,
+      "feed": 1700,
+      "entry": 300
+    },
+    {
+      "id": 2,
+      "name": "Test flat mill 8",
+      "shape": "flat",
+      "diameter": 8,
+      "shank": 6,
+      "flutes": 2,
+      "cut_length": 30,
+      "stickout": 36,
+      "max_rpm": 20000,
+      "radius": 0,
+      "tip_drop": 0,
+      "pilot_diameter": 0,
+      "verified": false,
+      "rpm": 16000,
+      "feed": 1700,
+      "entry": 300
+    },
+    {
+      "id": 3,
+      "name": "Test edge tool",
+      "shape": "roundover",
+      "diameter": 24,
+      "shank": 6,
+      "flutes": 2,
+      "cut_length": 12,
+      "stickout": 36,
+      "max_rpm": 20000,
+      "radius": 6,
+      "tip_drop": 3,
+      "pilot_diameter": 0,
+      "verified": false,
+      "rpm": 16000,
+      "feed": 1700,
+      "entry": 300
+    },
+    {
+      "id": 4,
+      "name": "Test form cutter",
+      "shape": "ball",
+      "diameter": 16,
+      "shank": 6,
+      "flutes": 2,
+      "cut_length": 12,
+      "stickout": 36,
+      "max_rpm": 20000,
+      "radius": 8,
+      "tip_drop": 0,
+      "pilot_diameter": 0,
+      "verified": false,
+      "rpm": 16000,
+      "feed": 1700,
+      "entry": 300
+    }
+  ],
+  "setups": [
+    {
+      "id": "A",
+      "stock": {
+        "x": 400,
+        "y": 280,
+        "z": 30,
+        "left": 20,
+        "front": 20,
+        "origin": "lower_left"
+      },
+      "operations": [
+        {
+          "id": 1,
+          "kind": "face",
+          "tool": 1,
+          "rpm": 16000,
+          "feed": 1700,
+          "entry": 300,
+          "step": 1,
+          "stepover": 3,
+          "clockwise": false,
+          "through": 0,
+          "tab_width": 0,
+          "tab_height": 0,
+          "tabs": 0,
+          "ramp": 0,
+          "confirmed": false,
+          "override_cut": false
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "stock": {
+        "x": 400,
+        "y": 280,
+        "z": 27,
+        "left": 20,
+        "front": 20,
+        "origin": "lower_left"
+      },
+      "operations": [
+        {
+          "id": 2,
+          "kind": "face",
+          "tool": 1,
+          "rpm": 16000,
+          "feed": 1700,
+          "entry": 300,
+          "step": 1,
+          "stepover": 3,
+          "clockwise": false,
+          "through": 0,
+          "tab_width": 0,
+          "tab_height": 0,
+          "tabs": 0,
+          "ramp": 0,
+          "confirmed": false,
+          "override_cut": false
+        },
+        {
+          "id": 3,
+          "kind": "profile",
+          "tool": 1,
+          "rpm": 16000,
+          "feed": 1500,
+          "entry": 300,
+          "step": 2.5,
+          "stepover": 0,
+          "clockwise": false,
+          "through": 0.25,
+          "tab_width": 12,
+          "tab_height": 3,
+          "tabs": 8,
+          "ramp": 55,
+          "confirmed": false,
+          "override_cut": true
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "stock": {
+        "x": 360,
+        "y": 240,
+        "z": 24,
+        "left": 0,
+        "front": 0,
+        "origin": "lower_left"
+      },
+      "operations": [
+        {
+          "id": 4,
+          "kind": "roundover",
+          "tool": 3,
+          "rpm": 16000,
+          "feed": 1700,
+          "entry": 300,
+          "step": 2.9,
+          "stepover": 0,
+          "clockwise": false,
+          "through": 0,
+          "tab_width": 0,
+          "tab_height": 0,
+          "tabs": 0,
+          "ramp": 0,
+          "confirmed": false,
+          "override_cut": false
+        },
+        {
+          "id": 5,
+          "kind": "groove",
+          "tool": 4,
+          "rpm": 16000,
+          "feed": 1700,
+          "entry": 300,
+          "step": 1.5,
+          "stepover": 0,
+          "clockwise": false,
+          "through": 0,
+          "tab_width": 0,
+          "tab_height": 0,
+          "tabs": 0,
+          "ramp": 55,
+          "confirmed": false,
+          "override_cut": false
+        }
+      ]
+    }
+  ]
+}

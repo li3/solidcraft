@@ -1,0 +1,575 @@
+{
+  "id": "machining",
+  "name": "CAM",
+  "version": "0.5.0",
+  "min_host_version": "0.68.0",
+  "description": "Set up stock, plan 2.5D operations, check motion and post to an approved output folder.",
+  "capabilities": [
+    "commands@0.2",
+    "ui@0.1",
+    "storage@0.1",
+    "forms@0.1",
+    "dialog@0.1",
+    "design@0.1"
+  ],
+  "runtime": {
+    "module": "machining.wasm",
+    "commands": [
+      "document.inspect",
+      "storage.get",
+      "storage.set",
+      "sketch.inspect",
+      "model.faces",
+      "model.edges"
+    ],
+    "entries": [
+      "setup",
+      "stock",
+      {
+        "name": "tool",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Cutter",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "id": {
+              "title": "Tool number",
+              "type": "integer",
+              "default": 1
+            },
+            "name": {
+              "title": "Name",
+              "type": "string",
+              "default": "End mill"
+            },
+            "shape": {
+              "title": "Cutting profile",
+              "type": "string",
+              "default": "flat",
+              "enum": [
+                "flat",
+                "roundover",
+                "ball"
+              ]
+            },
+            "diameter": {
+              "title": "Outside diameter",
+              "type": "number",
+              "default": 6,
+              "unit": "mm"
+            },
+            "shank": {
+              "title": "Shank",
+              "type": "number",
+              "default": 6,
+              "unit": "mm"
+            },
+            "flutes": {
+              "title": "Flutes",
+              "type": "integer",
+              "default": 2
+            },
+            "cut_length": {
+              "title": "Cutting length",
+              "type": "number",
+              "default": 18,
+              "unit": "mm"
+            },
+            "stickout": {
+              "title": "Free length",
+              "type": "number",
+              "default": 24,
+              "unit": "mm"
+            },
+            "radius": {
+              "title": "Profile radius",
+              "type": "number",
+              "default": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "shape",
+                "in": [
+                  "roundover",
+                  "ball"
+                ]
+              }
+            },
+            "tip_drop": {
+              "title": "Tip to lower tangent",
+              "type": "number",
+              "default": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "shape",
+                "eq": "roundover"
+              }
+            },
+            "pilot_diameter": {
+              "title": "Pilot diameter",
+              "type": "number",
+              "default": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "shape",
+                "eq": "roundover"
+              }
+            },
+            "max_rpm": {
+              "title": "Tool limit (rpm)",
+              "type": "integer",
+              "default": 20000
+            },
+            "rpm": {
+              "title": "Speed (rpm)",
+              "type": "integer",
+              "default": 16000
+            },
+            "feed": {
+              "title": "Cut (mm/min)",
+              "type": "number",
+              "default": 1700
+            },
+            "entry": {
+              "title": "Plunge (mm/min)",
+              "type": "number",
+              "default": 300
+            },
+            "verified": {
+              "title": "Cutter dimensions and limits verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Check the cutter, stickout, pilot, permissible RPM and cutting data before posting."
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Confirm deletion",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Tool library",
+          "x-solidcraft-icon": "icons/tool.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      "create",
+      "face",
+      "profile",
+      "pocket",
+      "clearing",
+      "edge-finish",
+      "machine",
+      "hook",
+      "check",
+      {
+        "name": "post",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Operation",
+              "type": "string",
+              "x-solidcraft-choices": "hook",
+              "description": "Check the tool, work zero and path clearance before use."
+            },
+            "run": {
+              "title": "Subfolder in output",
+              "type": "string",
+              "default": "trial01",
+              "description": "Use a new folder label for each revision. The same name replaces an existing file."
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Post NC",
+          "x-solidcraft-icon": "icons/post.svg",
+          "x-solidcraft-submit-label": "Write NC",
+          "x-solidcraft-preview": false
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "enter",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "workspace": {
+              "type": "string"
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Refresh"
+        },
+        "host_ui": false
+      },
+      {
+        "name": "edit",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "panel": {
+              "type": "string"
+            },
+            "event": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "value": {}
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Edit row"
+        },
+        "host_ui": false
+      },
+      "load",
+      {
+        "name": "newsetup",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "+ Setup",
+          "properties": {
+            "panel": {
+              "type": "string"
+            },
+            "event": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "value": {}
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "newcut",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "+ Cut",
+          "properties": {
+            "panel": {
+              "type": "string"
+            },
+            "event": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "value": {}
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "newtool",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "+ Tool",
+          "properties": {
+            "panel": {
+              "type": "string"
+            },
+            "event": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "value": {}
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "refresh",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "Refresh",
+          "properties": {
+            "panel": {
+              "type": "string"
+            },
+            "event": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "value": {}
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "changed",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "title": "Refresh project",
+          "properties": {
+            "design": {}
+          }
+        },
+        "host_ui": false
+      }
+    ],
+    "data_format": 2,
+    "permissions": {
+      "files": [
+        {
+          "name": "output",
+          "write": true
+        }
+      ]
+    },
+    "limits": {
+      "fuel": 6000000000,
+      "memory_mib": 96,
+      "deadline_ms": 5000
+    },
+    "ui": {
+      "ui_version": 1,
+      "panels": [
+        {
+          "id": "plan",
+          "title": "Browser",
+          "zones": [
+            "left",
+            "right"
+          ],
+          "layout": {
+            "root": 0,
+            "nodes": [
+              {
+                "widget": {
+                  "tabs": [
+                    {
+                      "label": "Project",
+                      "child": 1
+                    },
+                    {
+                      "label": "Checks",
+                      "child": 4
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    2,
+                    3
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "New setup",
+                      "entry": "newsetup",
+                      "icon": null
+                    },
+                    {
+                      "label": "New cut",
+                      "entry": "newcut",
+                      "icon": null
+                    },
+                    {
+                      "label": "New tool",
+                      "entry": "newtool",
+                      "icon": null
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/tree",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "label",
+                        "label": "CAM Browser",
+                        "unit": null
+                      }
+                    ],
+                    "select": "single",
+                    "on_select": "edit",
+                    "on_edit": "edit"
+                  }
+                }
+              },
+              {
+                "widget": {
+                  "group": [
+                    5,
+                    6
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "toolbar": [
+                    {
+                      "label": "Refresh",
+                      "icon": null,
+                      "entry": "refresh"
+                    }
+                  ]
+                }
+              },
+              {
+                "widget": {
+                  "table": {
+                    "bind": "/limits",
+                    "row_id": "id",
+                    "columns": [
+                      {
+                        "key": "label",
+                        "label": "Check",
+                        "unit": null
+                      },
+                      {
+                        "key": "value",
+                        "label": "Result",
+                        "unit": null
+                      }
+                    ],
+                    "select": "none",
+                    "on_select": null,
+                    "on_edit": null
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "workspaces": [
+        {
+          "id": "cam",
+          "name": "CAM",
+          "icon": "ws_design",
+          "applies_to": [
+            "part"
+          ],
+          "ribbon": [
+            {
+              "name": "CAM",
+              "groups": [
+                {
+                  "name": "Project",
+                  "entries": [
+                    "setup",
+                    "stock",
+                    "tool"
+                  ]
+                },
+                {
+                  "name": "Operations",
+                  "entries": [
+                    "face",
+                    "profile",
+                    "pocket",
+                    "clearing",
+                    "edge-finish"
+                  ]
+                },
+                {
+                  "name": "Output",
+                  "entries": [
+                    "machine",
+                    "hook",
+                    "check",
+                    "post"
+                  ]
+                }
+              ]
+            }
+          ],
+          "panels": [
+            [
+              "left",
+              [
+                "plan"
+              ]
+            ]
+          ],
+          "builtin_panels": [],
+          "on_enter": "enter",
+          "on_exit": null
+        }
+      ]
+    },
+    "listeners": [
+      {
+        "entry": "changed",
+        "on": [
+          "design.changed"
+        ]
+      }
+    ]
+  }
+}

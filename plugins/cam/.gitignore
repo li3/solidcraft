@@ -1,0 +1,9 @@
+*.wasm
+*.exe
+*.sc
+**/__pycache__/
+/target/
+/native/*.patch
+/machining/plugin.json
+/machining/icons/
+/native/machining/icons/

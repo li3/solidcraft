@@ -1,0 +1,9 @@
+[package]
+name="cam-post-altmill"
+version="0.1.0"
+edition="2024"
+
+[dependencies]
+serde={version="1",features=["derive"]}
+serde_json="1"
+cam-postprocess={path="../../cam-postprocess"}

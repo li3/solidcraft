@@ -1,0 +1,3273 @@
+{
+  "id": "machining",
+  "name": "CAM",
+  "version": "0.5.0",
+  "min_host_version": "0.68.0",
+  "description": "Set up stock, plan 2.5D operations, simulate milling and save NC files. Requires the integrated workspace host.",
+  "capabilities": [
+    "commands@0.2",
+    "ui@0.1",
+    "storage@0.1",
+    "forms@0.1",
+    "dialog@0.1"
+  ],
+  "runtime": {
+    "module": "machining.wasm",
+    "commands": [
+      "document.inspect",
+      "storage.get",
+      "storage.set",
+      "sketch.inspect",
+      "model.faces",
+      "model.edges"
+    ],
+    "entries": [
+      {
+        "name": "setup",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "bounds": {
+              "title": "Use model dimensions",
+              "type": "boolean",
+              "default": false,
+              "description": "Read X, Y and Z from the single model body. Check the part corner radius."
+            },
+            "part_x": {
+              "title": "Part X",
+              "type": "number",
+              "unit": "mm"
+            },
+            "part_y": {
+              "title": "Part Y",
+              "type": "number",
+              "unit": "mm"
+            },
+            "part_z": {
+              "title": "Part thickness",
+              "type": "number",
+              "unit": "mm"
+            },
+            "corner": {
+              "title": "Corner radius",
+              "type": "number",
+              "unit": "mm"
+            },
+            "relink": {
+              "title": "Update model reference",
+              "type": "boolean",
+              "default": false,
+              "description": "Record the current design for change detection. Check all operation settings again."
+            },
+            "released": {
+              "title": "Use released part as stock",
+              "type": "boolean",
+              "description": "Use the part outline and XY size. Set the stock height to the measured part thickness."
+            },
+            "x": {
+              "title": "Length X",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "y": {
+              "title": "Width Y",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "z": {
+              "title": "Thickness Z",
+              "type": "number",
+              "unit": "mm"
+            },
+            "x_ref": {
+              "title": "X from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "min",
+                  "title": "Left"
+                },
+                {
+                  "const": "center",
+                  "title": "Centre"
+                },
+                {
+                  "const": "max",
+                  "title": "Right"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "dx": {
+              "title": "X offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Measure inward from either side. A positive centre offset moves right.",
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "y_ref": {
+              "title": "Y from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "min",
+                  "title": "Front"
+                },
+                {
+                  "const": "center",
+                  "title": "Centre"
+                },
+                {
+                  "const": "max",
+                  "title": "Back"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "dy": {
+              "title": "Y offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Measure inward from either side. A positive centre offset moves back.",
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "z_ref": {
+              "title": "Z from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "min",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "center",
+                  "title": "Centre"
+                },
+                {
+                  "const": "max",
+                  "title": "Stock top"
+                }
+              ]
+            },
+            "dz": {
+              "title": "Z offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Measure inward from the selected face. A positive centre offset raises the part."
+            },
+            "origin": {
+              "title": "XY zero",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "lower_left",
+                  "title": "Front left"
+                },
+                {
+                  "const": "lower_right",
+                  "title": "Front right"
+                },
+                {
+                  "const": "upper_left",
+                  "title": "Back left"
+                },
+                {
+                  "const": "upper_right",
+                  "title": "Back right"
+                },
+                {
+                  "const": "center",
+                  "title": "Stock centre"
+                }
+              ],
+              "description": "G54 origin in the stock footprint."
+            },
+            "zero_z": {
+              "title": "Z zero",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "top",
+                  "title": "Current stock top"
+                },
+                {
+                  "const": "center",
+                  "title": "Stock centre"
+                },
+                {
+                  "const": "bottom",
+                  "title": "Stock bottom"
+                }
+              ],
+              "description": "Reference the remaining stock before each operation. Set G54 accordingly."
+            },
+            "envelope": {
+              "type": "string",
+              "title": "Viewport",
+              "default": ""
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "earlier",
+                  "title": "Move up"
+                },
+                {
+                  "const": "later",
+                  "title": "Move down"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Delete setup and all its cuts",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            },
+            "empty": {
+              "title": "Copy without operations",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "copy"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Setup",
+          "x-solidcraft-icon": "icons/board.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "overlay": "envelope",
+            "context": "action",
+            "pages": [
+              {
+                "label": "Model",
+                "fields": [
+                  "record",
+                  "name",
+                  "bounds",
+                  "part_x",
+                  "part_y",
+                  "part_z",
+                  "corner",
+                  "relink"
+                ]
+              },
+              {
+                "label": "Stock",
+                "fields": [
+                  "released",
+                  "x",
+                  "y",
+                  "z"
+                ]
+              },
+              {
+                "label": "Placement",
+                "fields": [
+                  "x_ref",
+                  "dx",
+                  "y_ref",
+                  "dy",
+                  "z_ref",
+                  "dz"
+                ]
+              },
+              {
+                "label": "Work zero",
+                "fields": [
+                  "origin",
+                  "zero_z"
+                ]
+              }
+            ]
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "stock",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "part_z": {
+              "title": "Part thickness",
+              "type": "number",
+              "unit": "mm"
+            },
+            "released": {
+              "title": "Use released part as stock",
+              "type": "boolean",
+              "description": "Use the part outline and XY size. Set the stock height to the measured part thickness."
+            },
+            "x": {
+              "title": "Length X",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "y": {
+              "title": "Width Y",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "z": {
+              "title": "Thickness Z",
+              "type": "number",
+              "unit": "mm"
+            },
+            "x_ref": {
+              "title": "X from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "min",
+                  "title": "Left"
+                },
+                {
+                  "const": "center",
+                  "title": "Centre"
+                },
+                {
+                  "const": "max",
+                  "title": "Right"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "dx": {
+              "title": "X offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Measure inward from either side. A positive centre offset moves right.",
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "y_ref": {
+              "title": "Y from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "min",
+                  "title": "Front"
+                },
+                {
+                  "const": "center",
+                  "title": "Centre"
+                },
+                {
+                  "const": "max",
+                  "title": "Back"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "dy": {
+              "title": "Y offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Measure inward from either side. A positive centre offset moves back.",
+              "x-solidcraft-visible-when": {
+                "field": "released",
+                "eq": false
+              }
+            },
+            "z_ref": {
+              "title": "Z from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "min",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "center",
+                  "title": "Centre"
+                },
+                {
+                  "const": "max",
+                  "title": "Stock top"
+                }
+              ]
+            },
+            "dz": {
+              "title": "Z offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Measure inward from the selected face. A positive centre offset raises the part."
+            },
+            "origin": {
+              "title": "XY zero",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "lower_left",
+                  "title": "Front left"
+                },
+                {
+                  "const": "lower_right",
+                  "title": "Front right"
+                },
+                {
+                  "const": "upper_left",
+                  "title": "Back left"
+                },
+                {
+                  "const": "upper_right",
+                  "title": "Back right"
+                },
+                {
+                  "const": "center",
+                  "title": "Stock centre"
+                }
+              ],
+              "description": "G54 origin in the stock footprint."
+            },
+            "zero_z": {
+              "title": "Z zero",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "top",
+                  "title": "Current stock top"
+                },
+                {
+                  "const": "center",
+                  "title": "Stock centre"
+                },
+                {
+                  "const": "bottom",
+                  "title": "Stock bottom"
+                }
+              ],
+              "description": "Reference the remaining stock before each operation. Set G54 accordingly."
+            },
+            "envelope": {
+              "type": "string",
+              "title": "Viewport",
+              "default": ""
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Stock",
+          "x-solidcraft-icon": "icons/stock.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "overlay": "envelope",
+            "pages": [
+              {
+                "label": "Stock",
+                "fields": [
+                  "record",
+                  "released",
+                  "x",
+                  "y",
+                  "z",
+                  "part_z"
+                ]
+              },
+              {
+                "label": "Placement",
+                "fields": [
+                  "x_ref",
+                  "dx",
+                  "y_ref",
+                  "dy",
+                  "z_ref",
+                  "dz"
+                ]
+              },
+              {
+                "label": "Work zero",
+                "fields": [
+                  "origin",
+                  "zero_z"
+                ]
+              }
+            ]
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "tool",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Cutter",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "id": {
+              "title": "Tool number",
+              "type": "integer",
+              "default": 1
+            },
+            "name": {
+              "title": "Name",
+              "type": "string",
+              "default": "End mill"
+            },
+            "shape": {
+              "title": "Cutting profile",
+              "type": "string",
+              "default": "flat",
+              "enum": [
+                "flat",
+                "roundover",
+                "ball"
+              ]
+            },
+            "diameter": {
+              "title": "Outside diameter",
+              "type": "number",
+              "default": 6,
+              "unit": "mm"
+            },
+            "shank": {
+              "title": "Shank",
+              "type": "number",
+              "default": 6,
+              "unit": "mm"
+            },
+            "flutes": {
+              "title": "Flutes",
+              "type": "integer",
+              "default": 2
+            },
+            "cut_length": {
+              "title": "Cutting length",
+              "type": "number",
+              "default": 18,
+              "unit": "mm"
+            },
+            "stickout": {
+              "title": "Free length",
+              "type": "number",
+              "default": 24,
+              "unit": "mm"
+            },
+            "radius": {
+              "title": "Profile radius",
+              "type": "number",
+              "default": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "shape",
+                "in": [
+                  "roundover",
+                  "ball"
+                ]
+              }
+            },
+            "tip_drop": {
+              "title": "Tip to lower tangent",
+              "type": "number",
+              "default": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "shape",
+                "eq": "roundover"
+              }
+            },
+            "pilot_diameter": {
+              "title": "Pilot diameter",
+              "type": "number",
+              "default": 0,
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "shape",
+                "eq": "roundover"
+              }
+            },
+            "max_rpm": {
+              "title": "Tool limit (rpm)",
+              "type": "integer",
+              "default": 20000
+            },
+            "rpm": {
+              "title": "Speed (rpm)",
+              "type": "integer",
+              "default": 16000
+            },
+            "feed": {
+              "title": "Cut (mm/min)",
+              "type": "number",
+              "default": 1700
+            },
+            "entry": {
+              "title": "Plunge (mm/min)",
+              "type": "number",
+              "default": 300
+            },
+            "verified": {
+              "title": "Cutter dimensions and limits verified",
+              "type": "boolean",
+              "default": false,
+              "description": "Check the cutter, stickout, pilot, permissible RPM and cutting data before posting."
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Confirm deletion",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Tool",
+          "x-solidcraft-icon": "icons/tool.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "inline": true,
+            "context": "action",
+            "pages": [
+              {
+                "label": "Tool",
+                "fields": [
+                  "record",
+                  "id",
+                  "name",
+                  "shape"
+                ]
+              },
+              {
+                "label": "Geometry",
+                "fields": [
+                  "diameter",
+                  "shank",
+                  "flutes",
+                  "cut_length",
+                  "stickout",
+                  "radius",
+                  "tip_drop",
+                  "pilot_diameter"
+                ]
+              },
+              {
+                "label": "Cutting",
+                "fields": [
+                  "max_rpm",
+                  "rpm",
+                  "feed",
+                  "entry",
+                  "verified"
+                ]
+              }
+            ]
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "create",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "setup": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "kind": {
+              "title": "Strategy",
+              "type": "string",
+              "default": "face",
+              "oneOf": [
+                {
+                  "const": "face",
+                  "title": "Face"
+                },
+                {
+                  "const": "profile",
+                  "title": "Profile"
+                },
+                {
+                  "const": "pocket",
+                  "title": "Pocket"
+                },
+                {
+                  "const": "clearing",
+                  "title": "Adaptive clearing"
+                },
+                {
+                  "const": "edge-finish",
+                  "title": "Edge finish"
+                }
+              ]
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Add operation",
+          "x-solidcraft-icon": "icons/op3.svg",
+          "x-solidcraft-submit-label": "Continue",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {}
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "face",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Operation",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "setup": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook",
+              "description": "All stock up to the selected bottom height."
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "tool": {
+              "title": "Cutter",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "override_cut": {
+              "title": "Override tool defaults",
+              "type": "boolean"
+            },
+            "rpm": {
+              "title": "Speed (rpm)",
+              "type": "integer",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "feed": {
+              "title": "Cut (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "entry": {
+              "title": "Plunge (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "start_ref": {
+              "title": "Top from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                }
+              ],
+              "description": "Stock top follows earlier facing operations."
+            },
+            "start_offset": {
+              "title": "Top offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Signed Z distance. Positive raises the plane."
+            },
+            "end_ref": {
+              "title": "Bottom from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                },
+                {
+                  "const": "start",
+                  "title": "Top height"
+                }
+              ]
+            },
+            "end_offset": {
+              "title": "Bottom offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Use a negative offset to cut below the selected plane."
+            },
+            "clearance": {
+              "title": "Clearance",
+              "type": "number",
+              "unit": "mm",
+              "description": "Above the current stock, at least the post minimum."
+            },
+            "retract": {
+              "title": "Retract",
+              "type": "number",
+              "unit": "mm",
+              "description": "Feed up to this height above stock before the final rapid retract."
+            },
+            "envelope": {
+              "type": "string",
+              "title": "Viewport",
+              "default": ""
+            },
+            "step": {
+              "title": "Max stepdown",
+              "type": "number",
+              "unit": "mm"
+            },
+            "direction": {
+              "title": "Direction",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "climb",
+                  "title": "Climb"
+                },
+                {
+                  "const": "conventional",
+                  "title": "Conventional"
+                },
+                {
+                  "const": "both",
+                  "title": "Both"
+                }
+              ],
+              "description": "Both alternates rows or successive depth passes."
+            },
+            "stepover": {
+              "title": "Stepover",
+              "type": "number",
+              "unit": "mm"
+            },
+            "entry_type": {
+              "title": "Entry",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "plunge",
+                  "title": "Plunge"
+                },
+                {
+                  "const": "ramp",
+                  "title": "Linear ramp"
+                },
+                {
+                  "const": "helix",
+                  "title": "Helix"
+                }
+              ]
+            },
+            "ramp": {
+              "title": "Ramp length",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "ramp"
+                ]
+              }
+            },
+            "helix_diameter": {
+              "title": "Helix diameter",
+              "type": "number",
+              "unit": "mm",
+              "description": "Diameter of the tool centre path.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "pitch": {
+              "title": "Max pitch",
+              "type": "number",
+              "unit": "mm",
+              "description": "Maximum drop per turn.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "earlier",
+                  "title": "Move up"
+                },
+                {
+                  "const": "later",
+                  "title": "Move down"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Confirm deletion",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Face",
+          "x-solidcraft-icon": "icons/op1.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "pages": [
+              {
+                "label": "Tool",
+                "fields": [
+                  "record",
+                  "setup",
+                  "name",
+                  "tool",
+                  "override_cut",
+                  "rpm",
+                  "feed",
+                  "entry"
+                ]
+              },
+              {
+                "label": "Heights",
+                "fields": [
+                  "start_ref",
+                  "start_offset",
+                  "end_ref",
+                  "end_offset",
+                  "clearance",
+                  "retract"
+                ]
+              },
+              {
+                "label": "Passes",
+                "fields": [
+                  "step",
+                  "direction",
+                  "stepover"
+                ]
+              },
+              {
+                "label": "Linking",
+                "fields": [
+                  "entry_type",
+                  "ramp",
+                  "helix_diameter",
+                  "pitch"
+                ]
+              }
+            ],
+            "overlay": "envelope",
+            "overlay_page": 1,
+            "context": "action"
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "profile",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Operation",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "setup": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "tool": {
+              "title": "Cutter",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "override_cut": {
+              "title": "Override tool defaults",
+              "type": "boolean"
+            },
+            "rpm": {
+              "title": "Speed (rpm)",
+              "type": "integer",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "feed": {
+              "title": "Cut (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "entry": {
+              "title": "Plunge (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "mode": {
+              "type": "string",
+              "title": "Tool position",
+              "oneOf": [
+                {
+                  "const": "outside",
+                  "title": "Outside · part"
+                },
+                {
+                  "const": "on_line",
+                  "title": "On line · chain"
+                },
+                {
+                  "const": "single",
+                  "title": "On line · curve"
+                },
+                {
+                  "const": "inset",
+                  "title": "On line · inset"
+                }
+              ],
+              "description": "Follow the part outline, a connected sketch chain, one sketch curve, or a parametric inset rectangle."
+            },
+            "source": {
+              "type": "string",
+              "title": "Sketch",
+              "x-solidcraft-choices": "hook",
+              "description": "Select a sketch with one connected path or pick geometry in the viewport.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "in": [
+                  "on_line",
+                  "single"
+                ]
+              }
+            },
+            "curve": {
+              "type": "array",
+              "title": "Sketch pick",
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "sketch_curve",
+                  "profile"
+                ]
+              },
+              "description": "Show the sketch and pick a curve in the viewport. A pick replaces the saved chain.",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "in": [
+                  "on_line",
+                  "single"
+                ]
+              }
+            },
+            "inset": {
+              "title": "Centreline inset",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "in": [
+                  "inset"
+                ]
+              }
+            },
+            "turn": {
+              "title": "Turn radius",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "in": [
+                  "inset"
+                ]
+              }
+            },
+            "start_ref": {
+              "title": "Top from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                }
+              ],
+              "description": "Stock top follows earlier facing operations."
+            },
+            "start_offset": {
+              "title": "Top offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Signed Z distance. Positive raises the plane."
+            },
+            "end_ref": {
+              "title": "Bottom from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                },
+                {
+                  "const": "start",
+                  "title": "Top height"
+                }
+              ]
+            },
+            "end_offset": {
+              "title": "Bottom offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Use a negative offset to cut below the selected plane."
+            },
+            "clearance": {
+              "title": "Clearance",
+              "type": "number",
+              "unit": "mm",
+              "description": "Above the current stock, at least the post minimum."
+            },
+            "retract": {
+              "title": "Retract",
+              "type": "number",
+              "unit": "mm",
+              "description": "Feed up to this height above stock before the final rapid retract."
+            },
+            "envelope": {
+              "type": "string",
+              "title": "Viewport",
+              "default": ""
+            },
+            "step": {
+              "title": "Max stepdown",
+              "type": "number",
+              "unit": "mm"
+            },
+            "direction": {
+              "title": "Direction",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "climb",
+                  "title": "Climb"
+                },
+                {
+                  "const": "conventional",
+                  "title": "Conventional"
+                },
+                {
+                  "const": "both",
+                  "title": "Both"
+                }
+              ],
+              "description": "Full-width slots engage both sides. This sets traversal. Both alternates between depth passes."
+            },
+            "tabs": {
+              "title": "Tabs",
+              "type": "integer",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "in": [
+                  "outside"
+                ]
+              },
+              "description": "Choose 0, 4, 6 or 8 tabs on the straight sides."
+            },
+            "tab_width": {
+              "title": "Tab width",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "in": [
+                  "outside"
+                ]
+              }
+            },
+            "tab_height": {
+              "title": "Tab height",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "mode",
+                "in": [
+                  "outside"
+                ]
+              }
+            },
+            "entry_type": {
+              "title": "Entry",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "plunge",
+                  "title": "Plunge"
+                },
+                {
+                  "const": "ramp",
+                  "title": "Linear ramp"
+                }
+              ]
+            },
+            "ramp": {
+              "title": "Ramp length",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "ramp"
+                ]
+              }
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "earlier",
+                  "title": "Move up"
+                },
+                {
+                  "const": "later",
+                  "title": "Move down"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Confirm deletion",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Profile",
+          "x-solidcraft-icon": "icons/op3.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "pages": [
+              {
+                "label": "Tool",
+                "fields": [
+                  "record",
+                  "setup",
+                  "name",
+                  "tool",
+                  "override_cut",
+                  "rpm",
+                  "feed",
+                  "entry"
+                ]
+              },
+              {
+                "label": "Geometry",
+                "fields": [
+                  "mode",
+                  "source",
+                  "curve",
+                  "inset",
+                  "turn"
+                ]
+              },
+              {
+                "label": "Heights",
+                "fields": [
+                  "start_ref",
+                  "start_offset",
+                  "end_ref",
+                  "end_offset",
+                  "clearance",
+                  "retract"
+                ]
+              },
+              {
+                "label": "Passes",
+                "fields": [
+                  "step",
+                  "direction",
+                  "tabs",
+                  "tab_width",
+                  "tab_height"
+                ]
+              },
+              {
+                "label": "Linking",
+                "fields": [
+                  "entry_type",
+                  "ramp"
+                ]
+              }
+            ],
+            "overlay": "envelope",
+            "overlay_page": 2,
+            "context": "action"
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "pocket",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Operation",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "setup": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "tool": {
+              "title": "Cutter",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "override_cut": {
+              "title": "Override tool defaults",
+              "type": "boolean"
+            },
+            "rpm": {
+              "title": "Speed (rpm)",
+              "type": "integer",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "feed": {
+              "title": "Cut (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "entry": {
+              "title": "Plunge (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "boundary": {
+              "title": "Boundary",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "rectangle",
+                  "title": "Rectangle"
+                },
+                {
+                  "const": "surface",
+                  "title": "Pocket floor"
+                }
+              ]
+            },
+            "surface": {
+              "type": "string",
+              "title": "Floor",
+              "x-solidcraft-choices": "hook",
+              "x-solidcraft-visible-when": {
+                "field": "boundary",
+                "in": [
+                  "surface"
+                ]
+              }
+            },
+            "floor_pick": {
+              "type": "array",
+              "title": "Pick face",
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "face"
+                ]
+              },
+              "description": "Pick a horizontal floor. One rectangular boundary with optional equal fillets is supported.",
+              "x-solidcraft-visible-when": {
+                "field": "boundary",
+                "in": [
+                  "surface"
+                ]
+              }
+            },
+            "px": {
+              "title": "From part left",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "boundary",
+                "in": [
+                  "rectangle"
+                ]
+              }
+            },
+            "py": {
+              "title": "From part front",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "boundary",
+                "in": [
+                  "rectangle"
+                ]
+              }
+            },
+            "width": {
+              "title": "Length X",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "boundary",
+                "in": [
+                  "rectangle"
+                ]
+              }
+            },
+            "height": {
+              "title": "Width Y",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "boundary",
+                "in": [
+                  "rectangle"
+                ]
+              }
+            },
+            "start_ref": {
+              "title": "Top from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                },
+                {
+                  "const": "surface",
+                  "title": "Selected floor"
+                }
+              ],
+              "description": "Stock top follows earlier facing operations."
+            },
+            "start_offset": {
+              "title": "Top offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Signed Z distance. Positive raises the plane."
+            },
+            "end_ref": {
+              "title": "Bottom from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                },
+                {
+                  "const": "surface",
+                  "title": "Selected floor"
+                },
+                {
+                  "const": "start",
+                  "title": "Top height"
+                }
+              ]
+            },
+            "end_offset": {
+              "title": "Bottom offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Use a negative offset to cut below the selected plane."
+            },
+            "clearance": {
+              "title": "Clearance",
+              "type": "number",
+              "unit": "mm",
+              "description": "Above the current stock, at least the post minimum."
+            },
+            "retract": {
+              "title": "Retract",
+              "type": "number",
+              "unit": "mm",
+              "description": "Feed up to this height above stock before the final rapid retract."
+            },
+            "envelope": {
+              "type": "string",
+              "title": "Viewport",
+              "default": ""
+            },
+            "step": {
+              "title": "Max stepdown",
+              "type": "number",
+              "unit": "mm"
+            },
+            "direction": {
+              "title": "Direction",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "climb",
+                  "title": "Climb"
+                },
+                {
+                  "const": "conventional",
+                  "title": "Conventional"
+                },
+                {
+                  "const": "both",
+                  "title": "Both"
+                }
+              ],
+              "description": "Both alternates rows or successive depth passes."
+            },
+            "pattern": {
+              "title": "Strategy",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "raster",
+                  "title": "Parallel rows"
+                },
+                {
+                  "const": "adaptive",
+                  "title": "Adaptive clearing"
+                }
+              ]
+            },
+            "stepover": {
+              "title": "Stepover",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "pattern",
+                "in": [
+                  "raster"
+                ]
+              }
+            },
+            "optimal_load": {
+              "title": "Optimal load",
+              "type": "number",
+              "unit": "mm",
+              "description": "Target radial engagement. Curved sections use a smaller advance. Opening and corner cleanup can run at plunge feed.",
+              "x-solidcraft-visible-when": {
+                "field": "pattern",
+                "in": [
+                  "adaptive"
+                ]
+              }
+            },
+            "entry_type": {
+              "title": "Entry",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "plunge",
+                  "title": "Plunge"
+                },
+                {
+                  "const": "ramp",
+                  "title": "Linear ramp"
+                },
+                {
+                  "const": "helix",
+                  "title": "Helix"
+                }
+              ]
+            },
+            "ramp": {
+              "title": "Ramp length",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "ramp"
+                ]
+              }
+            },
+            "helix_diameter": {
+              "title": "Helix diameter",
+              "type": "number",
+              "unit": "mm",
+              "description": "Diameter of the tool centre path.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "pitch": {
+              "title": "Max pitch",
+              "type": "number",
+              "unit": "mm",
+              "description": "Maximum drop per turn.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "earlier",
+                  "title": "Move up"
+                },
+                {
+                  "const": "later",
+                  "title": "Move down"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Confirm deletion",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Pocket",
+          "x-solidcraft-icon": "icons/op2.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "pages": [
+              {
+                "label": "Tool",
+                "fields": [
+                  "record",
+                  "setup",
+                  "name",
+                  "tool",
+                  "override_cut",
+                  "rpm",
+                  "feed",
+                  "entry"
+                ]
+              },
+              {
+                "label": "Geometry",
+                "fields": [
+                  "boundary",
+                  "surface",
+                  "floor_pick",
+                  "px",
+                  "py",
+                  "width",
+                  "height"
+                ]
+              },
+              {
+                "label": "Heights",
+                "fields": [
+                  "start_ref",
+                  "start_offset",
+                  "end_ref",
+                  "end_offset",
+                  "clearance",
+                  "retract"
+                ]
+              },
+              {
+                "label": "Passes",
+                "fields": [
+                  "step",
+                  "direction",
+                  "pattern",
+                  "stepover",
+                  "optimal_load"
+                ]
+              },
+              {
+                "label": "Linking",
+                "fields": [
+                  "entry_type",
+                  "ramp",
+                  "helix_diameter",
+                  "pitch"
+                ]
+              }
+            ],
+            "overlay": "envelope",
+            "overlay_page": 2,
+            "context": "action"
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "clearing",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Operation",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "setup": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook",
+              "description": "Clear stock around the part outline. Leave the part intact."
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "tool": {
+              "title": "Cutter",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "override_cut": {
+              "title": "Override tool defaults",
+              "type": "boolean"
+            },
+            "rpm": {
+              "title": "Speed (rpm)",
+              "type": "integer",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "feed": {
+              "title": "Cut (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "entry": {
+              "title": "Plunge (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "start_ref": {
+              "title": "Top from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                }
+              ],
+              "description": "Stock top follows earlier facing operations."
+            },
+            "start_offset": {
+              "title": "Top offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Signed Z distance. Positive raises the plane."
+            },
+            "end_ref": {
+              "title": "Bottom from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                },
+                {
+                  "const": "start",
+                  "title": "Top height"
+                }
+              ]
+            },
+            "end_offset": {
+              "title": "Bottom offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Use a negative offset to cut below the selected plane."
+            },
+            "clearance": {
+              "title": "Clearance",
+              "type": "number",
+              "unit": "mm",
+              "description": "Above the current stock, at least the post minimum."
+            },
+            "retract": {
+              "title": "Retract",
+              "type": "number",
+              "unit": "mm",
+              "description": "Feed up to this height above stock before the final rapid retract."
+            },
+            "envelope": {
+              "type": "string",
+              "title": "Viewport",
+              "default": ""
+            },
+            "step": {
+              "title": "Max stepdown",
+              "type": "number",
+              "unit": "mm"
+            },
+            "direction": {
+              "title": "Direction",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "climb",
+                  "title": "Climb"
+                },
+                {
+                  "const": "conventional",
+                  "title": "Conventional"
+                },
+                {
+                  "const": "both",
+                  "title": "Both"
+                }
+              ],
+              "description": "Both alternates rows or successive depth passes."
+            },
+            "optimal_load": {
+              "title": "Optimal load",
+              "type": "number",
+              "unit": "mm",
+              "description": "Target radial engagement. Curved sections use a smaller advance. Opening and corner cleanup can run at plunge feed."
+            },
+            "entry_type": {
+              "title": "Entry",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "plunge",
+                  "title": "Plunge"
+                },
+                {
+                  "const": "ramp",
+                  "title": "Linear ramp"
+                },
+                {
+                  "const": "helix",
+                  "title": "Helix"
+                }
+              ]
+            },
+            "ramp": {
+              "title": "Ramp length",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "ramp"
+                ]
+              }
+            },
+            "helix_diameter": {
+              "title": "Helix diameter",
+              "type": "number",
+              "unit": "mm",
+              "description": "Diameter of the tool centre path.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "pitch": {
+              "title": "Max pitch",
+              "type": "number",
+              "unit": "mm",
+              "description": "Maximum drop per turn.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "earlier",
+                  "title": "Move up"
+                },
+                {
+                  "const": "later",
+                  "title": "Move down"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Confirm deletion",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Adaptive clearing",
+          "x-solidcraft-icon": "icons/clearing.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "pages": [
+              {
+                "label": "Tool",
+                "fields": [
+                  "record",
+                  "setup",
+                  "name",
+                  "tool",
+                  "override_cut",
+                  "rpm",
+                  "feed",
+                  "entry"
+                ]
+              },
+              {
+                "label": "Heights",
+                "fields": [
+                  "start_ref",
+                  "start_offset",
+                  "end_ref",
+                  "end_offset",
+                  "clearance",
+                  "retract"
+                ]
+              },
+              {
+                "label": "Passes",
+                "fields": [
+                  "step",
+                  "direction",
+                  "optimal_load"
+                ]
+              },
+              {
+                "label": "Linking",
+                "fields": [
+                  "entry_type",
+                  "ramp",
+                  "helix_diameter",
+                  "pitch"
+                ]
+              }
+            ],
+            "overlay": "envelope",
+            "overlay_page": 1,
+            "context": "action"
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "edge-finish",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Operation",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "setup": {
+              "title": "Setup",
+              "type": "string",
+              "x-solidcraft-choices": "hook",
+              "description": "Follow the released part perimeter with a form tool."
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "tool": {
+              "title": "Cutter",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "override_cut": {
+              "title": "Override tool defaults",
+              "type": "boolean"
+            },
+            "rpm": {
+              "title": "Speed (rpm)",
+              "type": "integer",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "feed": {
+              "title": "Cut (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "entry": {
+              "title": "Plunge (mm/min)",
+              "type": "number",
+              "x-solidcraft-enabled-when": {
+                "field": "override_cut",
+                "eq": true
+              }
+            },
+            "start_ref": {
+              "title": "Top from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                }
+              ],
+              "description": "Stock top follows earlier facing operations."
+            },
+            "start_offset": {
+              "title": "Top offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "Signed Z distance. Positive raises the plane."
+            },
+            "end_ref": {
+              "title": "Bottom from",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "stock_top",
+                  "title": "Stock top"
+                },
+                {
+                  "const": "stock_bottom",
+                  "title": "Stock bottom"
+                },
+                {
+                  "const": "part_top",
+                  "title": "Part top"
+                },
+                {
+                  "const": "part_bottom",
+                  "title": "Part bottom"
+                },
+                {
+                  "const": "start",
+                  "title": "Top height"
+                },
+                {
+                  "const": "form",
+                  "title": "Tool radius below top"
+                }
+              ]
+            },
+            "end_offset": {
+              "title": "Bottom offset",
+              "type": "number",
+              "unit": "mm",
+              "description": "A positive offset lifts the form above full depth."
+            },
+            "clearance": {
+              "title": "Clearance",
+              "type": "number",
+              "unit": "mm",
+              "description": "Above the current stock, at least the post minimum."
+            },
+            "retract": {
+              "title": "Retract",
+              "type": "number",
+              "unit": "mm",
+              "description": "Feed up to this height above stock before the final rapid retract."
+            },
+            "envelope": {
+              "type": "string",
+              "title": "Viewport",
+              "default": ""
+            },
+            "step": {
+              "title": "Max stepdown",
+              "type": "number",
+              "unit": "mm"
+            },
+            "direction": {
+              "title": "Direction",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "climb",
+                  "title": "Climb"
+                },
+                {
+                  "const": "conventional",
+                  "title": "Conventional"
+                },
+                {
+                  "const": "both",
+                  "title": "Both"
+                }
+              ],
+              "description": "Both alternates rows or successive depth passes."
+            },
+            "entry_type": {
+              "title": "Entry",
+              "type": "string",
+              "oneOf": [
+                {
+                  "const": "plunge",
+                  "title": "Plunge"
+                },
+                {
+                  "const": "ramp",
+                  "title": "Linear ramp"
+                },
+                {
+                  "const": "helix",
+                  "title": "Helix"
+                }
+              ]
+            },
+            "ramp": {
+              "title": "Ramp length",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "ramp"
+                ]
+              }
+            },
+            "helix_diameter": {
+              "title": "Helix diameter",
+              "type": "number",
+              "unit": "mm",
+              "description": "Diameter of the tool centre path.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "pitch": {
+              "title": "Max pitch",
+              "type": "number",
+              "unit": "mm",
+              "description": "Maximum drop per turn.",
+              "x-solidcraft-visible-when": {
+                "field": "entry_type",
+                "in": [
+                  "helix"
+                ]
+              }
+            },
+            "lead_in": {
+              "title": "Lead in",
+              "type": "boolean"
+            },
+            "in_radius": {
+              "title": "Lead-in radius",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "lead_in",
+                "eq": true
+              }
+            },
+            "lead_out": {
+              "title": "Lead out",
+              "type": "boolean"
+            },
+            "out_radius": {
+              "title": "Lead-out radius",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "lead_out",
+                "eq": true
+              }
+            },
+            "action": {
+              "title": "Action",
+              "type": "string",
+              "default": "save",
+              "oneOf": [
+                {
+                  "const": "save",
+                  "title": "Edit"
+                },
+                {
+                  "const": "copy",
+                  "title": "Make a copy"
+                },
+                {
+                  "const": "earlier",
+                  "title": "Move up"
+                },
+                {
+                  "const": "later",
+                  "title": "Move down"
+                },
+                {
+                  "const": "delete",
+                  "title": "Delete"
+                }
+              ]
+            },
+            "remove": {
+              "title": "Confirm deletion",
+              "type": "boolean",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "action",
+                "eq": "delete"
+              }
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Edge finish",
+          "x-solidcraft-icon": "icons/op4.svg",
+          "x-solidcraft-submit-label": "OK",
+          "description": "Use the radius, pilot and tip offset of a roundover cutter to finish the exposed outer edge.",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "pages": [
+              {
+                "label": "Tool",
+                "fields": [
+                  "record",
+                  "setup",
+                  "name",
+                  "tool",
+                  "override_cut",
+                  "rpm",
+                  "feed",
+                  "entry"
+                ]
+              },
+              {
+                "label": "Heights",
+                "fields": [
+                  "start_ref",
+                  "start_offset",
+                  "end_ref",
+                  "end_offset",
+                  "clearance",
+                  "retract"
+                ]
+              },
+              {
+                "label": "Passes",
+                "fields": [
+                  "step",
+                  "direction"
+                ]
+              },
+              {
+                "label": "Linking",
+                "fields": [
+                  "entry_type",
+                  "ramp",
+                  "helix_diameter",
+                  "pitch",
+                  "lead_in",
+                  "in_radius",
+                  "lead_out",
+                  "out_radius"
+                ]
+              }
+            ],
+            "overlay": "envelope",
+            "overlay_page": 1,
+            "context": "action"
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "machine",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "post_id": {
+              "title": "Post",
+              "type": "string",
+              "x-solidcraft-choices": "hook"
+            },
+            "clearance": {
+              "default": 15,
+              "title": "Minimum clearance",
+              "type": "number",
+              "unit": "mm",
+              "x-solidcraft-section": "AltMill settings"
+            },
+            "dwell_s": {
+              "default": 5,
+              "title": "Spin-up (seconds)",
+              "type": "integer"
+            },
+            "controlled": {
+              "default": true,
+              "title": "Spindle M3 / M5",
+              "type": "boolean"
+            },
+            "accessory": {
+              "default": false,
+              "title": "Accessory M8 / M9",
+              "type": "boolean"
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Post processor",
+          "x-solidcraft-icon": "icons/machine.svg",
+          "x-solidcraft-submit-label": "OK",
+          "description": "Choose the post and its machine settings. Check the exported program before use.",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {},
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "hook",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "default": "before_program",
+              "oneOf": [
+                {
+                  "const": "before_program",
+                  "title": "Before program"
+                },
+                {
+                  "const": "after_program",
+                  "title": "After program · before M30"
+                },
+                {
+                  "const": "before_tool_change",
+                  "title": "Before tool change"
+                },
+                {
+                  "const": "after_tool_change",
+                  "title": "After tool change"
+                },
+                {
+                  "const": "before_m",
+                  "title": "Before M code"
+                },
+                {
+                  "const": "after_m",
+                  "title": "After M code"
+                }
+              ],
+              "title": "Event",
+              "type": "string"
+            },
+            "code": {
+              "default": 0,
+              "title": "M number (0 for all)",
+              "type": "integer",
+              "x-solidcraft-visible-when": {
+                "field": "stage",
+                "in": [
+                  "before_m",
+                  "after_m"
+                ]
+              }
+            },
+            "block": {
+              "default": "",
+              "description": "One block per line. Use (comments), G4 Pseconds, G17 G21 G54 G90 G94, M7, M8 or M9. M0 and M5 require a stopped boundary. Hooks cannot move the machine.",
+              "title": "G / M code",
+              "type": "string"
+            },
+            "remove": {
+              "default": false,
+              "title": "Remove this hook",
+              "type": "boolean"
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Post hooks",
+          "x-solidcraft-icon": "icons/hook.svg",
+          "x-solidcraft-submit-label": "OK",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {
+            "code": "block"
+          },
+          "x-solidcraft-warmup": "plan"
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "library",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-dialog": false,
+          "title": "Tool library",
+          "x-solidcraft-icon": "icons/tool.svg",
+          "x-solidcraft-workspace-view": "library"
+        },
+        "model_group": false
+      },
+      {
+        "name": "paths",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-dialog": false,
+          "title": "Toolpaths",
+          "x-solidcraft-icon": "icons/paths.svg",
+          "x-solidcraft-workspace-view": "motion",
+          "x-solidcraft-motion": "path"
+        },
+        "model_group": false
+      },
+      {
+        "name": "simulate",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-dialog": false,
+          "title": "Simulate",
+          "x-solidcraft-icon": "icons/review.svg",
+          "x-solidcraft-workspace-view": "motion",
+          "x-solidcraft-motion": "stock"
+        },
+        "model_group": false
+      },
+      {
+        "name": "check",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-dialog": false,
+          "title": "Check paths",
+          "x-solidcraft-icon": "icons/check.svg"
+        },
+        "model_group": false
+      },
+      {
+        "name": "post",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "record": {
+              "title": "Operation",
+              "type": "string",
+              "x-solidcraft-choices": "hook",
+              "description": "Check the tool, work zero and path clearance before use."
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Post NC",
+          "x-solidcraft-icon": "icons/post.svg",
+          "x-solidcraft-submit-label": "Save NC…",
+          "x-solidcraft-preview": false,
+          "x-solidcraft-form": {},
+          "x-solidcraft-save-nc": true
+        },
+        "dialog_hook": true,
+        "model_group": false
+      },
+      {
+        "name": "enter",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "workspace": {
+              "type": "string"
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Refresh",
+          "x-solidcraft-browser": {
+            "cam": [
+              {
+                "key": "setups",
+                "label": "Setups",
+                "tip": "Right-click to add a setup",
+                "children": [
+                  {
+                    "key": "setup",
+                    "each": "setups",
+                    "icon": "origin",
+                    "label": "{name}",
+                    "entry": "setup",
+                    "param": "record",
+                    "tip": "Edit setup S{id} · {stock.x} × {stock.y} × {stock.z} mm",
+                    "children": [
+                      {
+                        "key": "stock",
+                        "icon": "box",
+                        "label": "Stock",
+                        "tip": "{stock.x} × {stock.y} × {stock.z} mm · G54 {stock.origin}",
+                        "entry": "stock",
+                        "param": "record",
+                        "edit": "Edit Stock…",
+                        "menu": [
+                          {
+                            "entry": "setup",
+                            "param": "record",
+                            "label": "Edit Setup…"
+                          }
+                        ],
+                        "scope": "setup"
+                      },
+                      {
+                        "key": "operations",
+                        "label": "Operations",
+                        "tip": "Right-click to add an operation",
+                        "children": [
+                          {
+                            "key": "operation",
+                            "each": "operations",
+                            "label": "{name}  ·  T{tool}",
+                            "param": "record",
+                            "by": "kind",
+                            "tip": "Edit operation {id} · T{tool}",
+                            "variants": {
+                              "face": {
+                                "entry": "face",
+                                "icon": "plane"
+                              },
+                              "profile": {
+                                "entry": "profile",
+                                "icon": "offset"
+                              },
+                              "pocket": {
+                                "entry": "pocket",
+                                "icon": "extrude"
+                              },
+                              "groove": {
+                                "entry": "profile",
+                                "icon": "offset"
+                              },
+                              "roundover": {
+                                "entry": "edge-finish",
+                                "icon": "fillet"
+                              },
+                              "edge-finish": {
+                                "entry": "edge-finish",
+                                "icon": "fillet"
+                              },
+                              "clearing": {
+                                "entry": "clearing",
+                                "icon": "offset"
+                              }
+                            },
+                            "edit": "Edit Operation…",
+                            "menu": [
+                              {
+                                "entry": "tool",
+                                "param": "record",
+                                "from": "tool",
+                                "label": "Edit Tool T{tool}…"
+                              },
+                              {
+                                "entry": "paths",
+                                "label": "Show Toolpath",
+                                "menu_icon": "slot",
+                                "divider": true
+                              },
+                              {
+                                "entry": "simulate",
+                                "label": "Simulate",
+                                "menu_icon": "play",
+                                "divider": false
+                              },
+                              {
+                                "entry": "post",
+                                "param": "record",
+                                "label": "Post NC…"
+                              },
+                              {
+                                "param": "record",
+                                "label": "Duplicate Operation…",
+                                "menu_icon": "copy",
+                                "choices": {
+                                  "action": "copy"
+                                },
+                                "divider": true
+                              },
+                              {
+                                "param": "record",
+                                "label": "Move Up…",
+                                "menu_icon": "reorder",
+                                "needs": "previous",
+                                "choices": {
+                                  "action": "earlier"
+                                }
+                              },
+                              {
+                                "param": "record",
+                                "label": "Move Down…",
+                                "menu_icon": "reorder",
+                                "needs": "next",
+                                "choices": {
+                                  "action": "later"
+                                }
+                              },
+                              {
+                                "param": "record",
+                                "label": "Delete Operation…",
+                                "menu_icon": "delete",
+                                "divider": true,
+                                "choices": {
+                                  "action": "delete"
+                                }
+                              }
+                            ],
+                            "scope": "operation"
+                          }
+                        ],
+                        "menu": [
+                          {
+                            "entry": "face",
+                            "param": "setup",
+                            "label": "Face…"
+                          },
+                          {
+                            "entry": "profile",
+                            "param": "setup",
+                            "label": "Profile…"
+                          },
+                          {
+                            "entry": "pocket",
+                            "param": "setup",
+                            "label": "Pocket…"
+                          },
+                          {
+                            "entry": "clearing",
+                            "param": "setup",
+                            "label": "Adaptive Clearing…"
+                          },
+                          {
+                            "entry": "edge-finish",
+                            "param": "setup",
+                            "label": "Edge Finish…"
+                          }
+                        ],
+                        "scope": "setup"
+                      }
+                    ],
+                    "edit": "Edit Setup…",
+                    "menu": [
+                      {
+                        "entry": "stock",
+                        "param": "record",
+                        "label": "Edit Stock…"
+                      },
+                      {
+                        "entry": "paths",
+                        "label": "Show Toolpath",
+                        "menu_icon": "slot",
+                        "divider": true
+                      },
+                      {
+                        "entry": "simulate",
+                        "label": "Simulate",
+                        "menu_icon": "play",
+                        "divider": false
+                      },
+                      {
+                        "entry": "create",
+                        "param": "setup",
+                        "label": "New Operation…",
+                        "menu_icon": "plus",
+                        "divider": true
+                      },
+                      {
+                        "param": "record",
+                        "label": "Duplicate Setup…",
+                        "menu_icon": "copy",
+                        "choices": {
+                          "action": "copy"
+                        },
+                        "divider": true
+                      },
+                      {
+                        "param": "record",
+                        "label": "Move Up…",
+                        "menu_icon": "reorder",
+                        "needs": "previous",
+                        "choices": {
+                          "action": "earlier"
+                        }
+                      },
+                      {
+                        "param": "record",
+                        "label": "Move Down…",
+                        "menu_icon": "reorder",
+                        "needs": "next",
+                        "choices": {
+                          "action": "later"
+                        }
+                      },
+                      {
+                        "param": "record",
+                        "label": "Delete Setup…",
+                        "menu_icon": "delete",
+                        "divider": true,
+                        "choices": {
+                          "action": "delete"
+                        }
+                      }
+                    ],
+                    "scope": "setup"
+                  }
+                ],
+                "menu": [
+                  {
+                    "entry": "setup",
+                    "label": "New Setup…",
+                    "menu_icon": "origin"
+                  }
+                ]
+              },
+              {
+                "key": "tools",
+                "label": "Tool library",
+                "icon": "library",
+                "tip": "Right-click to add a tool",
+                "open": true,
+                "entry": "library",
+                "children": [
+                  {
+                    "key": "tool",
+                    "each": "tools",
+                    "label": "T{id}  {name}",
+                    "tip": "{name} · Ø{diameter} mm · {flutes} flutes",
+                    "icon": "hole",
+                    "entry": "tool",
+                    "param": "record",
+                    "edit": "Edit Tool…",
+                    "menu": [
+                      {
+                        "entry": "library",
+                        "label": "Open Tool Library",
+                        "menu_icon": "library",
+                        "divider": false
+                      },
+                      {
+                        "param": "record",
+                        "label": "Duplicate Tool…",
+                        "menu_icon": "copy",
+                        "choices": {
+                          "action": "copy"
+                        },
+                        "divider": true
+                      },
+                      {
+                        "param": "record",
+                        "label": "Delete Tool…",
+                        "menu_icon": "delete",
+                        "divider": true,
+                        "choices": {
+                          "action": "delete"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "edit": "Open Tool Library",
+                "menu": [
+                  {
+                    "entry": "tool",
+                    "label": "New Tool…",
+                    "menu_icon": "hole"
+                  }
+                ]
+              },
+              {
+                "key": "processor",
+                "label": "Post Processor",
+                "entry": "machine",
+                "edit": "Post Settings…",
+                "tip": "Choose the post and edit its settings",
+                "icon": "gear",
+                "menu": [
+                  {
+                    "entry": "hook",
+                    "label": "Post Hooks…",
+                    "menu_icon": "list",
+                    "divider": false
+                  },
+                  {
+                    "entry": "post",
+                    "label": "Post NC…",
+                    "menu_icon": "open",
+                    "divider": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "host_ui": false
+      },
+      {
+        "name": "load",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "json": {
+              "type": "string"
+            }
+          },
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "title": "Attach job",
+          "x-solidcraft-preview": false
+        },
+        "host_ui": false
+      },
+      {
+        "name": "plan",
+        "effect": "read",
+        "input_schema": {
+          "type": "object",
+          "properties": {},
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "x-solidcraft-dialog": false,
+          "title": "Compute paths",
+          "x-solidcraft-icon": "icons/paths.svg",
+          "x-solidcraft-workspace-view": "motion",
+          "x-solidcraft-motion": "prime"
+        },
+        "model_group": false
+      }
+    ],
+    "data_format": 2,
+    "permissions": {},
+    "limits": {
+      "fuel": 6000000000,
+      "memory_mib": 96,
+      "deadline_ms": 5000
+    },
+    "ui": {
+      "ui_version": 1,
+      "panels": [],
+      "workspaces": [
+        {
+          "id": "cam",
+          "name": "CAM",
+          "icon": "ws_design",
+          "applies_to": [
+            "part"
+          ],
+          "ribbon": [
+            {
+              "name": "CAM",
+              "groups": [
+                {
+                  "name": "Project",
+                  "entries": [
+                    "setup",
+                    "stock",
+                    "library"
+                  ]
+                },
+                {
+                  "name": "Operations",
+                  "entries": [
+                    "face",
+                    "profile",
+                    "pocket",
+                    "clearing",
+                    "edge-finish"
+                  ]
+                },
+                {
+                  "name": "Inspect",
+                  "entries": [
+                    "paths",
+                    "simulate"
+                  ]
+                },
+                {
+                  "name": "Output",
+                  "entries": [
+                    "machine",
+                    "hook",
+                    "post"
+                  ]
+                }
+              ]
+            }
+          ],
+          "panels": [],
+          "builtin_panels": [
+            "browser"
+          ],
+          "on_enter": "enter",
+          "on_exit": null
+        }
+      ]
+    }
+  }
+}

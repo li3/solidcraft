@@ -1,0 +1,86 @@
+{
+  "api": 1,
+  "id": "altmill",
+  "name": "AltMill 4 × 4",
+  "extension": "nc",
+  "settings": {
+    "clearance": {
+      "title": "Minimum clearance",
+      "type": "number",
+      "default": 15,
+      "unit": "mm",
+      "x-solidcraft-section": "AltMill settings"
+    },
+    "dwell_s": {
+      "title": "Spin-up (seconds)",
+      "type": "integer",
+      "default": 5
+    },
+    "controlled": {
+      "title": "Spindle M3 / M5",
+      "type": "boolean",
+      "default": true
+    },
+    "accessory": {
+      "title": "Accessory M8 / M9",
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "hooks": {
+    "stage": {
+      "title": "Event",
+      "type": "string",
+      "default": "before_program",
+      "oneOf": [
+        {
+          "const": "before_program",
+          "title": "Before program"
+        },
+        {
+          "const": "after_program",
+          "title": "After program · before M30"
+        },
+        {
+          "const": "before_tool_change",
+          "title": "Before tool change"
+        },
+        {
+          "const": "after_tool_change",
+          "title": "After tool change"
+        },
+        {
+          "const": "before_m",
+          "title": "Before M code"
+        },
+        {
+          "const": "after_m",
+          "title": "After M code"
+        }
+      ]
+    },
+    "code": {
+      "title": "M number (0 for all)",
+      "type": "integer",
+      "default": 0,
+      "x-solidcraft-visible-when": {
+        "field": "stage",
+        "in": [
+          "before_m",
+          "after_m"
+        ]
+      }
+    },
+    "block": {
+      "title": "G / M code",
+      "type": "string",
+      "default": "",
+      "description": "One block per line. Use (comments), G4 Pseconds, G17 G21 G54 G90 G94, M7, M8 or M9. M0 and M5 require a stopped boundary. Hooks cannot move the machine."
+    },
+    "remove": {
+      "title": "Remove this hook",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

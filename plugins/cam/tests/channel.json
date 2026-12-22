@@ -1,0 +1,177 @@
+{
+  "id": 5,
+  "status": "solved",
+  "name": "Seal path",
+  "world_plane": {
+    "origin": [
+      0,
+      0,
+      24
+    ],
+    "x_dir": [
+      1,
+      0,
+      0
+    ],
+    "y_dir": [
+      0,
+      1,
+      0
+    ]
+  },
+  "profiles": [
+    {
+      "index": 0,
+      "curves": [
+        "l1",
+        "a2",
+        "l2",
+        "a3",
+        "l3",
+        "a4",
+        "l4",
+        "a1"
+      ],
+      "holes": []
+    }
+  ],
+  "curves": [
+    {
+      "construction": false,
+      "id": "l1",
+      "start_at": [
+        36,
+        16
+      ],
+      "end_at": [
+        324,
+        16
+      ],
+      "type": "line"
+    },
+    {
+      "construction": false,
+      "id": "a2",
+      "start_at": [
+        324,
+        16
+      ],
+      "end_at": [
+        344,
+        36
+      ],
+      "type": "arc",
+      "center_at": [
+        324,
+        36
+      ],
+      "radius": 20
+    },
+    {
+      "construction": false,
+      "id": "l2",
+      "start_at": [
+        344,
+        36
+      ],
+      "end_at": [
+        344,
+        204
+      ],
+      "type": "line"
+    },
+    {
+      "construction": false,
+      "id": "a3",
+      "start_at": [
+        344,
+        204
+      ],
+      "end_at": [
+        324,
+        224
+      ],
+      "type": "arc",
+      "center_at": [
+        324,
+        204
+      ],
+      "radius": 20
+    },
+    {
+      "construction": false,
+      "id": "l3",
+      "start_at": [
+        324,
+        224
+      ],
+      "end_at": [
+        36,
+        224
+      ],
+      "type": "line"
+    },
+    {
+      "construction": false,
+      "id": "a4",
+      "start_at": [
+        36,
+        224
+      ],
+      "end_at": [
+        16,
+        204
+      ],
+      "type": "arc",
+      "center_at": [
+        36,
+        204
+      ],
+      "radius": 20
+    },
+    {
+      "construction": false,
+      "id": "l4",
+      "start_at": [
+        16,
+        204
+      ],
+      "end_at": [
+        16,
+        36
+      ],
+      "type": "line"
+    },
+    {
+      "construction": false,
+      "id": "a1",
+      "start_at": [
+        16,
+        36
+      ],
+      "end_at": [
+        36,
+        16
+      ],
+      "type": "arc",
+      "center_at": [
+        36,
+        36
+      ],
+      "radius": 20
+    },
+    {
+      "id": "l5",
+      "construction": true,
+      "start_at": [
+        180,
+        0
+      ],
+      "end_at": [
+        180,
+        240
+      ],
+      "type": "line"
+    }
+  ]
+}

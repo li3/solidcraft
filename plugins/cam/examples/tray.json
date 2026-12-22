@@ -1,0 +1,147 @@
+{
+  "focus": 1,
+  "machine": {
+    "accessory": false,
+    "clearance": 15,
+    "controlled": true,
+    "dwell_s": 5,
+    "hooks": []
+  },
+  "next_operation": 3,
+  "next_setup": 2,
+  "reference": {
+    "bodies": [
+      {
+        "bbox": {
+          "max": [
+            100,
+            60,
+            12
+          ],
+          "min": [
+            0,
+            0,
+            0
+          ]
+        },
+        "closed": true,
+        "faces": 15,
+        "name": "Tray",
+        "volume": 64311.80509975947
+      }
+    ],
+    "features": [
+      [
+        "BoxFeature",
+        null,
+        null
+      ],
+      [
+        "BoxFeature",
+        null,
+        null
+      ],
+      [
+        "FilletFeature",
+        null,
+        null
+      ]
+    ],
+    "parameters": []
+  },
+  "setups": [
+    {
+      "id": 1,
+      "name": "Surface",
+      "operations": [
+        {
+          "clockwise": false,
+          "depth": 1,
+          "entry": 300,
+          "feed": 1700,
+          "height": 30,
+          "id": 1,
+          "inset": 5.3975,
+          "kind": "face",
+          "lift": 0.15,
+          "name": "Skim",
+          "override_cut": false,
+          "px": 25,
+          "py": 15,
+          "ramp": 18,
+          "rpm": 16000,
+          "step": 0.5,
+          "stepover": 3,
+          "tab_height": 2,
+          "tab_width": 8,
+          "tabs": 0,
+          "through": 0,
+          "tool": 7,
+          "turn": 6.35,
+          "width": 50
+        },
+        {
+          "clockwise": false,
+          "depth": 4.6,
+          "entry": 300,
+          "feed": 1700,
+          "height": 28,
+          "id": 2,
+          "inset": 5.3975,
+          "kind": "pocket",
+          "lift": 0.15,
+          "name": "Recess",
+          "override_cut": false,
+          "px": 20,
+          "py": 16,
+          "ramp": 16,
+          "rpm": 16000,
+          "step": 1,
+          "stepover": 2.7,
+          "tab_height": 2,
+          "tab_width": 8,
+          "tabs": 0,
+          "through": 0,
+          "tool": 7,
+          "turn": 6.35,
+          "width": 60
+        }
+      ],
+      "part": {
+        "corner": 0,
+        "x": 100,
+        "y": 60
+      },
+      "stock": {
+        "front": 0,
+        "left": 0,
+        "origin": "center",
+        "released": false,
+        "x": 100,
+        "y": 60,
+        "z": 13
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": 7,
+      "name": "Test flat end mill",
+      "shape": "flat",
+      "diameter": 6.35,
+      "shank": 6,
+      "flutes": 2,
+      "cut_length": 30,
+      "stickout": 36,
+      "max_rpm": 20000,
+      "radius": 0,
+      "tip_drop": 0,
+      "pilot_diameter": 0,
+      "verified": false,
+      "rpm": 16000,
+      "feed": 1700,
+      "entry": 300
+    }
+  ],
+  "version": 2
+}
