@@ -432,7 +432,9 @@ fn player_ui(ctx: &Context, rect: Rect, p: &mut Player, labels: &Labels) -> bool
                 kit::dropdown(ui, "motion_cut", &mut index, &names);
             });
             ui.allocate_ui_with_layout(vec2(rate_width, height), egui::Layout::top_down(egui::Align::Min), |ui| {
-                kit::dropdown(ui, "motion_rate", &mut p.speed, &["1×", "2×", "4×", "8×", "16×", "10 s", "20 s"]);
+                let ten = tr!("ui.agent_chat_span_s", n = "10");
+                let twenty = tr!("ui.agent_chat_span_s", n = "20");
+                kit::dropdown(ui, "motion_rate", &mut p.speed, &["1×", "2×", "4×", "8×", "16×", &ten, &twenty]);
             });
         });
         if index != p.play.active {
